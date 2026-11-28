@@ -2,7 +2,9 @@
 
 The built course website: logic, proof and numbers, from first ideas to three research papers on AI and formal proof. It runs in three stages (Prerequisite → Undergraduate → Graduate), then the papers and a finale.
 
-Open `index.html` in a browser, or serve this folder with any static host, such as GitHub Pages.
+**▶ Live site: https://redbflying-crypto.github.io/FormatProof_Static/**
+
+The files in this repository are the site's source HTML. Clicking one here shows its code, not the page. To see a page, open the live site, or swap `github.com/redbflying-crypto/FormatProof_Static/blob/main/` for `redbflying-crypto.github.io/FormatProof_Static/` in its address. You can also download the repository and open `index.html` in a browser.
 
 ## Where it comes from
 
