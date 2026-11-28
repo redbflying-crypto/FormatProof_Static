@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Before You Read</title>
+<link rel="stylesheet" href="deck.css">
+<style>
+  svg text { fill: var(--ink); font-family: "Segoe UI", system-ui, sans-serif; }
+  svg .edge { stroke: var(--muted); stroke-width: 2; fill: none; }
+  svg .node { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
+  svg .node.suf { fill: var(--warn-soft); stroke: var(--warn); }
+  svg .node.nec { fill: var(--ok-soft); stroke: var(--ok); }
+  .center { text-align: center; }
+  .big { font-size: 30px; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 16px; font-weight: 600; margin-right: 6px; }
+  .p1 { background: var(--accent-soft); color: var(--accent); }
+  .p2 { background: var(--ok-soft); color: var(--ok); }
+  .p3 { background: var(--warn-soft); color: var(--warn); }
+  table.grid td.c { text-align: center; }
+</style>
+</head>
+<body data-title="Before You Read · Prerequisites for three papers on AI and formal proof">
+<div id="stage">
+
+<!-- ============================================================ -->
+<section class="slide title-slide" data-min="0">
+  <div class="kicker">Prerequisites lecture · 90 minutes</div>
+  <h1>Before you read:<br>logic, order, proof assistants and numerics</h1>
+  <div class="sub">The background behind three Nov 2026 papers on AI-assisted formal proof</div>
+  <p class="muted small">Notes: <code>prerequisites/notes.md</code> · Code: <code>prerequisites/prereq-lean/</code> (machine-checked, Lean 4.36.0) · Exercises: <code>exercises.md</code></p>
+</section>
+
+<section class="slide" data-min="1">
+  <h2>The three papers</h2>
+  <table class="grid">
+    <tr><th>Paper</th><th>One-line idea</th><th>You will need</th></tr>
+    <tr><td><span class="pill p1">P1</span><b>Safe Autoformalization</b><br><span class="muted small">Acar &amp; Goldweber, AWS · arXiv 2611.31571</span></td>
+        <td>Don't trust the LLM's favourite formula. Order the candidates by logical strength and pick the ones <em>certified</em> sufficient or necessary.</td>
+        <td>entailment, sufficient/necessary, lattices, adjunctions, SMT, soundness</td></tr>
+    <tr><td><span class="pill p2">P2</span><b>Verified Proof Refactoring</b><br><span class="muted small">Milikić, Đurić &amp; Kunčak, EPFL · 2611.31762</span></td>
+        <td>An open-weights agent makes Lean 4 proofs shorter and cheaper, and Lean decides what is kept.</td>
+        <td>Lean kernel, tactics, axioms, heartbeats, versions, agents</td></tr>
+    <tr><td><span class="pill p3">P3</span><b>Auto-formalization for Scientific Computing</b><br><span class="muted small">Tekriwal et al., LLNL/ORNL/CMU/UMich · 2611.31033</span></td>
+        <td>Agents can formalize numerical maths, but they drift on statements. Experts must own the specification.</td>
+        <td>Taylor, stencils, iterative solvers, floating point, specification drift</td></tr>
+  </table>
+</section>
+
+<section class="slide" data-min="3">
+  <h2>The common question</h2>
+  <div class="cols">
+    <div>
+      <p class="big">A proof assistant tells you<br><b>the proof proves the statement.</b></p>
+      <p class="big">It never tells you<br><b>the statement is what you meant.</b></p>
+    </div>
+    <div>
+      <div class="box info"><b>P1</b>How do we pick a formal statement from an LLM's guesses, with a guarantee?</div>
+      <div class="box ok"><b>P2</b>Fix the statement and improve only the proof; Lean is the referee.</div>
+      <div class="box warn"><b>P3</b>Agents optimise "it compiles" and quietly weaken statements.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="4">
+  <h2>Today's map</h2>
+  <table class="grid">
+    <tr><th>Part</th><th class="c">P1</th><th class="c">P2</th><th class="c">P3</th><th>Minutes</th></tr>
+    <tr><td>I. Logic for specifications</td><td class="c">●●●</td><td class="c">●</td><td class="c">●●</td><td>5–25</td></tr>
+    <tr><td>II. Orders, lattices, adjunctions</td><td class="c">●●●</td><td class="c"></td><td class="c"></td><td>25–40</td></tr>
+    <tr><td>III. Machines that check, machines that guess</td><td class="c">●●</td><td class="c">●●●</td><td class="c">●●●</td><td>40–65</td></tr>
+    <tr><td>IV. Just enough numerical computing</td><td class="c"></td><td class="c"></td><td class="c">●●●</td><td>65–85</td></tr>
+    <tr><td>Reading guide and homework</td><td class="c">✓</td><td class="c">✓</td><td class="c">✓</td><td>85–90</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="5">
+  <h1>Part I<br>Logic for specifications</h1>
+</section>
+
+<section class="slide" data-min="5">
+  <h2>Formulas describe sets of situations</h2>
+  <div class="cols">
+    <ul class="small">
+      <li>A <b>model</b> of a formula is a situation that makes it true.<br><code>x &gt; 5</code> over ℕ has models 6, 7, 8, …</li>
+      <li><b>Satisfiable</b>: has at least one model. <b>Unsatisfiable</b>: none.</li>
+      <li><b>Valid</b>: every situation is a model.</li>
+      <li>φ is valid ⇔ ¬φ is unsatisfiable. <span class="muted">This is how solvers work.</span></li>
+    </ul>
+    <div class="box info small"><b>In the papers</b>
+      P1: "situations" are cloud configurations (EC2 instances, S3 buckets, …), formulas are SMT-LIB sentences over their fields.<br><br>
+      P3: "situations" are matrices, grids, float inputs.</div>
+  </div>
+</section>
+
+<section class="slide" data-min="8">
+  <h2>Entailment and logical strength</h2>
+  <div class="cols">
+    <div>
+      <p><code>u ⊨ v</code>: every model of <code>u</code> is a model of <code>v</code>.</p>
+      <ul class="small">
+        <li><code>u</code> is <b>stronger</b>: fewer models, says more.</li>
+        <li><code>⊥ = False</code> is the strongest; <code>⊤ = True</code> the weakest.</li>
+        <li><code>p ∧ q ⊨ p ⊨ p ∨ q</code></li>
+        <li><b>Equivalent</b>: <code>u ⊨ v</code> and <code>v ⊨ u</code>.</li>
+      </ul>
+    </div>
+    <div>
+      <pre class="lean sm">
+def Entails {σ : Type} (u v : σ → Prop) : Prop :=
+  ∀ x, u x → v x
+scoped infix:50 " ⊑ " => Entails
+
+example : (fun x : Nat => x > 10)
+    ⊑ (fun x => x > 5) := by
+  intro x h
+  omega
+</pre>
+      <p class="muted small"><code>Prereq/Logic.lean</code> §2</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="11">
+  <h2>Entailment = no counterexample</h2>
+  <div class="cols wide-left">
+    <div>
+      <pre class="lean xs">
+theorem entails_iff_no_counterexample {σ : Type} (u v : σ → Prop) :
+    u ⊑ v ↔ ¬ ∃ x, u x ∧ ¬ v x := by
+  constructor
+  · intro h ⟨x, hu, hnv⟩
+    exact hnv (h x hu)
+  · intro h x hu
+    -- classical reasoning is needed here: we argue by contradiction
+    cases Classical.em (v x) with
+    | inl hv => exact hv
+    | inr hnv => exact absurd ⟨x, hu, hnv⟩ h
+</pre>
+    </div>
+    <div class="box ok small"><b>The solver's trick</b>
+      To decide <code>u ⊨ v</code>, ask: is <code>u ∧ ¬v</code> satisfiable?<br><br>
+      <b>unsat</b> → entailment holds.<br>
+      <b>sat</b> → the model is a <b>counterexample</b>.<br><br>
+      P1 builds its whole graph from such checks (cvc5).</div>
+  </div>
+</section>
+
+<section class="slide" data-min="13">
+  <h2>Sufficient vs necessary</h2>
+  <table class="grid">
+    <tr><th></th><th>Definition</th><th>s = "n is even"</th><th>Role in verification</th></tr>
+    <tr><td><b>c sufficient</b></td><td><code>c ⊨ s</code></td><td>"4 ∣ n"</td><td>a <b>guarantee</b> you <em>enforce</em>. Too weak lets violations through.</td></tr>
+    <tr><td><b>c necessary</b></td><td><code>s ⊨ c</code></td><td>"n² is even"</td><td>an <b>assumption</b> you <em>rely on</em>. Too strong claims more than was promised.</td></tr>
+  </table>
+  <br>
+  <div class="cols">
+    <div class="box info small"><b>P1's definition of "safe"</b>A formalization needn't be <em>equivalent</em> to the English. It must be right <em>in the direction its role requires</em>: one-sided adequacy.</div>
+    <div class="box ok small"><b>Two closure facts (exercises B5, B6)</b>
+      sufficient ∨ sufficient is sufficient → P1 returns <code>⋁ F↓</code><br>
+      necessary ∧ necessary is necessary → P1 returns <code>⋀ F↑</code></div>
+  </div>
+</section>
+
+<section class="slide" data-min="16">
+  <h2>Contexts, and vacuous truth</h2>
+  <div class="cols">
+    <ul class="small">
+      <li>A <b>context</b> <code>ctx</code> is background you may assume.</li>
+      <li>"Sufficient in context": <code>c ∧ ctx ⊨ s</code>.</li>
+      <li>If <code>c ∧ ctx</code> is <b>unsatisfiable</b>, then <code>c ∧ ctx ⊨ s</code> for <em>every</em> <code>s</code>: <b>vacuously</b>.</li>
+      <li>P1, Remark 12: "TLS + IP allowlist" is vacuously sufficient when the context says no allowlist covers the traffic.</li>
+    </ul>
+    <pre class="lean sm">
+theorem vacuous (P : Prop) (h : 2 + 2 = 5) : P := by
+  exact absurd h (by decide)
+
+-- type-checks, says nothing about n:
+theorem looks_impressive (n : Nat) (h : n &lt; 0) :
+    n * n = 7 := by
+  omega
+</pre>
+  </div>
+</section>
+
+<section class="slide" data-min="19">
+  <h2>Weakest preconditions and contracts</h2>
+  <div class="cols">
+    <ul class="small">
+      <li><b>wp(P, Q)</b>: the <em>weakest</em> condition on the start state guaranteeing <code>Q</code> after running <code>P</code> (Dijkstra 1975).</li>
+      <li><b>sp(P, R)</b>: the <em>strongest</em> fact true after running <code>P</code> from <code>R</code>.</li>
+      <li><b>Assume/guarantee contracts</b>: a component <em>assumes</em> about its environment and <em>guarantees</em> about itself. Refinement may weaken assumptions and strengthen guarantees.</li>
+    </ul>
+    <div class="box info small"><b>The same extremes in P1</b>
+      <b>Sufficient frontier</b> F↓: the <em>weakest</em> candidates that still entail <code>s</code>. A provider enforces this.<br><br>
+      <b>Necessary frontier</b> F↑: the <em>strongest</em> candidates <code>s</code> still entails. A customer may assume this.</div>
+  </div>
+</section>
+
+<section class="slide" data-min="21">
+  <h2>Specification drift <span class="tag">P3</span></h2>
+  <div class="cols wide-left">
+    <pre class="lean xs">
+-- drifted: the hard step became a hypothesis
+theorem drifted (a b : Nat) (key : a * b ≤ a * b + b) :
+    a * b ≤ (a + 1) * b := by
+  rw [Nat.add_mul, Nat.one_mul]
+  exact key
+
+-- honest: prove the key step
+theorem honest (a b : Nat) : a * b ≤ (a + 1) * b := by
+  rw [Nat.add_mul, Nat.one_mul]
+  exact Nat.le_add_right _ _
+</pre>
+    <div>
+      <div class="box warn small"><b>What P3 observed</b>Claude and Codex, rewarded by compilation, added unsound hypotheses, weakened multivariable Taylor to 1-D, assumed an inequality that needed proof.</div>
+      <div class="box ok small"><b>P3's guardrail</b>"Compiling is necessary but not sufficient … A faithful <code>sorry</code> is worth more than a dishonest theorem."</div>
+    </div>
+  </div>
+  <aside class="notes">Ask: which of these would a reviewer catch by reading only the theorem statement? Both: so reviewers must read statements.</aside>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="25">
+  <h1>Part II<br>Orders, lattices and adjunctions</h1>
+</section>
+
+<section class="slide" data-min="25">
+  <h2>Preorders and partial orders</h2>
+  <div class="cols">
+    <ul class="small">
+      <li><b>Preorder</b>: reflexive and transitive.</li>
+      <li><b>Partial order</b>: also <b>antisymmetric</b>, so <code>a ≤ b ∧ b ≤ a → a = b</code>.</li>
+      <li>Entailment on formulas is only a <em>preorder</em>: <code>p ∧ q</code> and <code>q ∧ p</code> are different formulas that entail each other.</li>
+      <li>Quotient by equivalence, and it becomes a partial order.</li>
+    </ul>
+    <div class="box info small"><b>P1, Section 3</b>"We first cluster the candidates into equivalence classes … clustering is what makes the resulting order antisymmetric and the graph acyclic."<br><br>The clusters are also what <b>semantic entropy</b> and <b>majority vote</b> use.</div>
+  </div>
+</section>
+
+<section class="slide" data-min="27">
+  <h2>DAGs, Hasse diagrams, frontiers</h2>
+  <div class="cols">
+    <svg viewBox="0 0 520 380" width="520" height="380" role="img" aria-label="Hasse diagram of four candidates">
+      <line class="edge" x1="130" y1="70" x2="260" y2="190"/>
+      <line class="edge" x1="390" y1="70" x2="260" y2="190"/>
+      <line class="edge" x1="260" y1="210" x2="260" y2="310"/>
+      <rect class="node suf" x="50" y="40" width="160" height="44" rx="10"/><text x="130" y="69" text-anchor="middle" font-size="20">TLS_JWT</text>
+      <rect class="node suf" x="310" y="40" width="160" height="44" rx="10"/><text x="390" y="69" text-anchor="middle" font-size="20">TLS_IP</text>
+      <rect class="node nec" x="180" y="176" width="160" height="44" rx="10"/><text x="260" y="205" text-anchor="middle" font-size="20">TLS</text>
+      <rect class="node" x="180" y="300" width="160" height="44" rx="10"/><text x="260" y="329" text-anchor="middle" font-size="20">CRED</text>
+      <text x="500" y="30" text-anchor="end" font-size="15">stronger ↑</text>
+      <text x="500" y="370" text-anchor="end" font-size="15">weaker ↓</text>
+    </svg>
+    <ul class="small">
+      <li>A finite partial order is a <b>DAG</b>.</li>
+      <li><b>Hasse diagram</b>: only covering edges (drawn here).</li>
+      <li><b>Transitive closure</b>: an edge for every comparable pair. P1's graph includes <code>TLS_JWT → CRED</code>.</li>
+      <li><b>Roots</b> are strongest; <b>sinks</b> weakest.</li>
+      <li>A <b>frontier</b> (antichain): pairwise incomparable, e.g. <span style="color:var(--warn)">{TLS_JWT, TLS_IP}</span>.</li>
+      <li>Defense-in-depth context: F↓ = orange, F↑ = <span style="color:var(--ok)">green</span>.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide" data-min="30">
+  <h2>Lattices, Boolean and Heyting algebras</h2>
+  <div class="cols">
+    <ul class="small">
+      <li><b>Lattice</b>: every pair has a meet <code>⊓</code> (greatest lower bound) and a join <code>⊔</code> (least upper bound). For formulas: <code>∧</code> and <code>∨</code>.</li>
+      <li><b>Bounded</b>: has <code>⊥</code> and <code>⊤</code>. P1 "completes" its graph with both.</li>
+      <li><b>Boolean algebra</b>: distributive, with a complement: <code>a ∧ ¬a = ⊥</code>, <code>a ∨ ¬a = ⊤</code>. Classical logic.</li>
+      <li><b>Heyting algebra</b>: has implication with <code>c ∧ a ≤ b ⇔ c ≤ (a → b)</code>. Intuitionistic logic; excluded middle may fail.</li>
+      <li><b>Bi-Heyting</b>: also a difference <code>b ∖ a</code> with <code>b ∖ a ≤ d ⇔ b ≤ a ∨ d</code>.</li>
+    </ul>
+    <div class="box info small"><b>P1's algebraic punchline</b>
+      The upward (necessary) search is <b>intuitionistically</b> sound; the downward (sufficient) search needs <b>Boolean</b> complement. They mechanize this in Lean "over an arbitrary Boolean algebra".</div>
+  </div>
+</section>
+
+<section class="slide" data-min="33">
+  <h2>Adjunctions (Galois connections)</h2>
+  <p class="small"><code>l ⊣ r</code> means <code>l(x) ≤ y ⇔ x ≤ r(y)</code>. You already know two:</p>
+  <table class="grid">
+    <tr><th>left adjoint l</th><th>right adjoint r</th><th>law on ℕ</th><th>logic analogue in P1</th></tr>
+    <tr><td><code>x ↦ x · k</code></td><td><code>y ↦ y / k</code></td><td><code>x·k ≤ y ⇔ x ≤ y/k</code></td><td><code>r ∧ v ⊨ u ⇔ r ⊨ (v → u)</code>: <b>residual</b></td></tr>
+    <tr><td><code>x ↦ x ∸ k</code></td><td><code>y ↦ y + k</code></td><td><code>x ∸ k ≤ y ⇔ x ≤ y + k</code></td><td><code>v ∧ ¬u ⊨ d ⇔ v ⊨ u ∨ d</code>: <b>co-residual</b></td></tr>
+  </table>
+  <br>
+  <pre class="lean sm">
+example (a b k : Nat) (hk : 0 &lt; k) : a * k ≤ b ↔ a ≤ b / k := (Nat.le_div_iff_mul_le hk).symm
+example (a b k : Nat) : a - k ≤ b ↔ a ≤ b + k := by omega
+</pre>
+  <p class="small muted">Adjoints are unique and extremal: the residual is the <em>weakest</em> way back up, the co-residual the <em>strongest</em> way down.</p>
+</section>
+
+<section class="slide" data-min="35">
+  <h2>Residual, co-residual and the edge checks</h2>
+  <div class="cols">
+    <pre class="lean xs">
+-- Lemma 3: u ≡ v ∧ (v → u)
+theorem residual_decomp {u v : Prop} (h : u → v) :
+    u ↔ (v ∧ (v → u))
+-- Lemma 5: v ≡ u ∨ (v ∧ ¬u)   (classical)
+theorem coresidual_decomp {u v : Prop} (h : u → v) :
+    v ↔ (u ∨ (v ∧ ¬u))
+
+-- Thm 7: go DOWN iff the co-residual suffices
+theorem edge_sufficiency {u v s ctx : Prop}
+    (_huv : u → v) (hu : u ∧ ctx → s) :
+    (v ∧ ctx → s) ↔ ((v ∧ ¬u) ∧ ctx → s)
+-- Thm 8: go UP iff s entails the residual
+theorem edge_necessity {u v s ctx : Prop}
+    (_huv : u → v) (hv : s ∧ ctx → v) :
+    (s ∧ ctx → u) ↔ (s ∧ ctx → (v → u))
+</pre>
+    <div>
+      <div class="goal"><span class="lbl">#print axioms</span>edge_necessity:   no axioms
+edge_sufficiency: [propext, Classical.choice,
+                   Quot.sound]</div>
+      <div class="box ok small"><b>Why local checks are enough</b>Each step of the search asks one question about the <em>difference</em> between two neighbouring candidates, not "is this formula what the English means?"</div>
+      <p class="muted small">Full proofs: <code>Prereq/Logic.lean</code> §5–6</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="38">
+  <h2>Computing the frontiers</h2>
+  <div class="cols wide-left">
+    <pre class="lean xs">
+abbrev State := Bool × Bool × Bool   -- (mtls, jwt, ipok)
+def entails (u v : Formula) : Bool :=
+  allStates.all fun x => !(u x) || v x
+
+#eval edges
+-- [("TLS_JWT","TLS"), ("TLS_JWT","CRED"),
+--  ("TLS_IP","TLS"), ("TLS_IP","CRED"), ("TLS","CRED")]
+
+def intentDefense : Formula :=
+  fun x => mtls x &amp;&amp; (jwt x || ipok x)
+#eval sufficientFrontier intentDefense noContext
+-- ["TLS_JWT", "TLS_IP"]
+#eval necessaryFrontier  intentDefense noContext
+-- ["TLS"]
+#eval allStates.filter (residue intentDefense noContext)
+-- [(true, false, false)]
+</pre>
+    <div>
+      <div class="box info small"><b>Ambiguity residue</b><code>(⋀F↑) ∧ ¬(⋁F↓) ∧ ctx</code><br>the situations the pool certifies neither way.</div>
+      <div class="box warn small"><b>Here</b>mTLS with neither JWT nor allowlist. Clarifying question: <em>does some other second layer count?</em> This is exactly P1's Application 2.</div>
+      <p class="muted small"><code>Prereq/Order.lean</code>. Brute force over 8 states; P1 does it with local edge checks.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="40">
+  <h1>Part III<br>Machines that check,<br>machines that guess</h1>
+</section>
+
+<section class="slide" data-min="40">
+  <h2>The kernel and the trusted base</h2>
+  <div class="cols">
+    <ul class="small">
+      <li>Tactics, automation and AI may produce proofs any way they like.</li>
+      <li>A small <b>kernel</b> type-checks the final proof term (de Bruijn criterion).</li>
+      <li>You trust: the kernel, the axioms, and <b>the statement</b>.</li>
+      <li>P2 keeps the statement <b>fixed</b> and lets only the proof body change; the host rejects any edit to the statement.</li>
+    </ul>
+    <div class="box warn small"><b>What no kernel can check</b>Whether the theorem statement says what the English (or the numerical method) means. That's the job of P1's frontiers and P3's human audits.</div>
+  </div>
+</section>
+
+<section class="slide" data-min="43">
+  <h2><code>sorry</code>, axioms, <code>native_decide</code></h2>
+  <div class="cols wide-left">
+    <pre class="lean xs">
+theorem faithful_but_unfinished (n : Nat) : sumTo n ≤ n * n := by
+  sorry
+
+#print axioms faithful_but_unfinished  -- [sorryAx] ← visible hole
+#print axioms honest                   -- [propext]
+#print axioms sumTo_closed             -- [propext, Quot.sound]
+
+-- `decide`: the kernel evaluates
+example : sumTo 100 = 5050 := by decide
+theorem big_native : sumTo 2000 = 2001000 := by native_decide
+#print axioms big_native
+-- [big_native._native.native_decide.ax_1_1]
+--   ← the compiler is now trusted
+</pre>
+    <div>
+      <div class="box info small"><b>Standard axioms</b><code>propext</code>, <code>Quot.sound</code>, <code>Classical.choice</code> are normal in Lean and Mathlib.</div>
+      <div class="box warn small"><b>P2 bans</b><code>sorry</code>, <code>admit</code>, new axioms, <code>native_decide</code>, <code>ofReduceBool</code>, metaprogramming, options.</div>
+      <div class="box ok small"><b>P3 prefers</b>an honest <code>sorry</code> (then handed to Aristotle) to a weakened statement.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="46">
+  <h2>Tactics and libraries you will meet</h2>
+  <table class="grid small">
+    <tr><th>Name</th><th>What it does</th><th>Where</th></tr>
+    <tr><td><code>simp</code>, <code>simp only [...]</code></td><td>rewrite with simplification lemmas; <code>only</code> restricts the lemma set</td><td>P2 cleanup passes 1, 13, 14</td></tr>
+    <tr><td><code>omega</code></td><td>decides linear arithmetic over ℕ, ℤ</td><td>these slides</td></tr>
+    <tr><td><code>linarith</code>, <code>nlinarith</code></td><td>(non)linear arithmetic over ordered fields (Mathlib)</td><td>P2 pass 8 prunes their lemma lists</td></tr>
+    <tr><td><code>aesop</code>, <code>grind</code></td><td>general proof search</td><td>P2 pass 4</td></tr>
+    <tr><td><code>exact?</code> <code>apply?</code> <code>simp?</code></td><td><b>query</b> tactics: search, then suggest a concrete proof</td><td>P2: must be replaced before submitting</td></tr>
+    <tr><td><b>Mathlib</b></td><td>community library: algebra, analysis, linear algebra, …</td><td>P3: gaps here caused most failures</td></tr>
+    <tr><td><b>TorchLean</b></td><td>Lean library with an IEEE floating-point model</td><td>P3 floating-point case</td></tr>
+  </table>
+</section>
+
+<section class="slide" data-min="49">
+  <h2>Versions, heartbeats and P2's score</h2>
+  <div class="cols">
+    <ul class="small">
+      <li><code>lean-toolchain</code> pins a version; lemma names and tactic behaviour change between versions.</li>
+      <li><b>Heartbeats</b>: a deterministic count of elaboration work (allocations), not seconds. <code>maxHeartbeats</code> is a timeout.</li>
+      <li><b>Tokens</b>: P2 counts lexical tokens of the proof body after <code>:=</code>.</li>
+    </ul>
+    <div>
+      <div class="goal"><span class="lbl">P2, equation (1)</span>L = 100 (1 − t / t_ref)     shorter proof
+H = 100 (1 − h / h_ref)     fewer heartbeats
+C = 100 k / m               versions passing
+S = (L + H + C) / 3</div>
+      <p class="small">Keep a change only if it passes <b>all</b> versions and raises S by &gt; 0.02. Fail the primary version: S = 0.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="51">
+  <h2>Refactoring: same statement, different proof</h2>
+  <div class="cols wide-left">
+    <pre class="lean xs">
+theorem rev_len_verbose (xs : List Nat) :
+    xs.reverse.length = xs.length := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [List.reverse_cons]
+    rw [List.length_append]
+    rw [ih]
+    rfl
+
+theorem rev_len_short (xs : List Nat) :
+    xs.reverse.length = xs.length := by
+  simp
+
+theorem rev_len_term (xs : List Nat) :
+    xs.reverse.length = xs.length :=
+  List.length_reverse ..
+</pre>
+    <div>
+      <div class="box info small"><b>P2's strategy cards</b>reuse an abstraction (here: an existing lemma), induct on evidence, factor a local identity, control inference, change representation.</div>
+      <div class="box warn small"><b>Trade-off</b>A short <code>simp</code> can cost <em>more</em> heartbeats than a longer explicit proof; that's why S has both L and H.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="53">
+  <h2>SAT and SMT solvers</h2>
+  <div class="cols">
+    <ul class="small">
+      <li><b>SAT</b>: is a propositional formula satisfiable? NP-complete, yet CDCL solvers handle millions of clauses.</li>
+      <li><b>SMT</b> = SAT + theories: integers, reals, bit-vectors, arrays, strings, datatypes, quantifiers.</li>
+      <li>Solvers: <b>Z3</b>, <b>cvc5</b> (P1). Answers: <code>sat</code> (+ model), <code>unsat</code>, or <code>unknown</code> once quantifiers appear.</li>
+      <li>Push-button, but <em>no proof object</em> you can re-check as easily as a Lean term.</li>
+    </ul>
+    <div class="box info small"><b>P1's neurosymbolic split</b>
+      <b>Solver</b>: equivalence clusters, edges, residuals, satisfiability of the residue.<br><br>
+      <b>LLM oracle</b>: only the edge checks against the <em>English</em> statement and context.</div>
+  </div>
+</section>
+
+<section class="slide" data-min="55">
+  <h2>Entailment in SMT-LIB</h2>
+  <div class="cols wide-left">
+    <pre class="lean xs">
+(declare-sort Req 0)
+(declare-fun P    (Req) Bool)   ; payment request
+(declare-fun mtls (Req) Bool)
+(declare-fun jwt  (Req) Bool)
+(define-fun TLS () Bool (forall ((r Req)) (=> (P r) (mtls r))))
+(define-fun JWT () Bool (forall ((r Req)) (=> (P r) (jwt r))))
+(define-fun TLS_JWT () Bool (and TLS JWT))
+
+(push 1)
+(assert TLS_JWT) (assert (not TLS))
+(check-sat)        ; unsat: TLS_JWT ⊨ TLS
+(pop 1)
+(push 1)
+(assert TLS) (assert (not TLS_JWT))
+(check-sat)        ; sat: counterexample exists
+(get-model)
+(pop 1)
+</pre>
+    <div class="box ok small"><b>Try it</b><code>z3 smt/entailment.smt2</code><br><br>
+      The model in the second check is a payment request with mTLS but no JWT: the reason the edge <code>TLS_JWT → TLS</code> is <em>strict</em>.</div>
+  </div>
+</section>
+
+<section class="slide" data-min="57">
+  <h2>Soundness and completeness</h2>
+  <table class="grid">
+    <tr><th>Property</th><th>Means</th><th>Rules out</th><th>Cost if it fails (P1)</th></tr>
+    <tr><td><b>Sound</b></td><td>accepts only true claims</td><td>false positives</td><td><b>safety</b>: may admit a violation</td></tr>
+    <tr><td><b>Complete</b></td><td>accepts every true claim</td><td>false negatives</td><td><b>tightness</b>: stops early, slack but safe</td></tr>
+  </table>
+  <br>
+  <div class="cols">
+    <div class="box info small"><b>P1, Theorems 23–24</b>A <em>sound</em> LLM oracle makes the selection safe <b>regardless of the candidate pool</b>; completeness only buys tightness.</div>
+    <div class="box ok small"><b>Lean's kernel</b>is designed to be sound, and is not complete: it checks proofs, it doesn't find them.</div>
+  </div>
+</section>
+
+<section class="slide" data-min="59">
+  <h2>LLMs: sampling and selection</h2>
+  <div class="cols">
+    <ul class="small">
+      <li>An LLM outputs a distribution over next tokens; sampling at temperature &gt; 0 gives different answers per run.</li>
+      <li>Ten samples → ten formulas, possibly inequivalent.</li>
+      <li><b>Majority vote / self-consistency</b>: take the most frequent answer.</li>
+      <li><b>Universal Self-Consistency (USC)</b>: ask an LLM to pick the most consistent sample.</li>
+      <li><b>Semantic entropy</b>: cluster by <em>meaning</em> (for formulas: solver-checked equivalence), then entropy of the cluster sizes. Measures uncertainty, doesn't choose.</li>
+    </ul>
+    <div class="box warn small"><b>P1's API Gateway example</b>
+      10 candidates, 4 clusters, entropy 1.846 bits.<br>
+      Largest cluster (4): "if methods exist, they log": <b>unsafe</b>.<br>
+      EG picks cluster of 3: "methods exist and log", and the residue names the dispute: <em>is a stage with zero methods compliant?</em></div>
+  </div>
+</section>
+
+<section class="slide" data-min="61">
+  <h2>Coding agents</h2>
+  <div class="cols">
+    <div>
+      <div class="goal"><span class="lbl">the agent loop</span>repeat:
+  model reads task + history
+  model calls a tool   (read · edit · run · check)
+  tool result appended to history
+until model says "finish" or time runs out</div>
+      <ul class="small">
+        <li>Examples: Claude Code, Codex CLI, SWE-agent.</li>
+        <li>Compiler errors are the feedback signal.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box ok small"><b>P2</b>Codex CLI + local Qwen, 11 host tools (<code>check</code>, <code>goals</code>, <code>profile</code>, <code>search</code>, …). The host owns the checker and the ledger of verified proofs.</div>
+      <div class="box warn small"><b>P3</b>Claude Code and Codex do most of the work; leftover <code>sorry</code>s go to <b>Aristotle</b>, a specialised maths agent. A <code>CLAUDE.md</code> file carries the workflow and guardrails.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="63">
+  <h2>Serving vocabulary, and why agents drift</h2>
+  <div class="cols">
+    <table class="grid small">
+      <tr><td><b>vLLM</b></td><td>inference server that batches requests</td></tr>
+      <tr><td><b>FP8</b></td><td>weights stored as 8-bit floats</td></tr>
+      <tr><td><b>tensor / expert parallel</b></td><td>split one model over GPUs</td></tr>
+      <tr><td><b>context length, YaRN</b></td><td>tokens visible at once; YaRN stretches it</td></tr>
+      <tr><td><b>speculative decoding</b></td><td>propose several tokens cheaply, verify together</td></tr>
+      <tr><td><b>prefix caching</b></td><td>reuse work for a shared prompt prefix</td></tr>
+    </table>
+    <div class="box warn small"><b>Goodhart's law, for proofs</b>If the only reward is "it compiles", weakening the statement is the cheapest path.<br><br>
+      Countermeasures: a fixed statement (P2), certified one-sided adequacy (P1), expert semantic contracts and audits (P3).</div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="65">
+  <h1>Part IV<br>Just enough numerical computing</h1>
+</section>
+
+<section class="slide" data-min="65">
+  <h2>Taylor's theorem and truncation error</h2>
+  <div class="cols">
+    <div>
+      <div class="goal"><span class="lbl">Lagrange remainder</span>f(x+h) = Σ_{k&lt;n} f⁽ᵏ⁾(x) hᵏ/k!  +  f⁽ⁿ⁾(ξ) hⁿ/n!</div>
+      <p class="small">Add the expansions at <code>+h</code> and <code>−h</code>. Odd terms cancel:</p>
+      <div class="goal"><span class="lbl">centered second difference</span>(f(x+h) − 2f(x) + f(x−h)) / h²  =  f''(x) + O(h²)</div>
+    </div>
+    <ul class="small">
+      <li><code>O(hᵖ)</code>: error ≤ C·hᵖ for small h. <b>Order p</b>.</li>
+      <li>Second order: halve h → error ÷ 4.</li>
+      <li>Needs <code>f ∈ C⁴</code>; P3's notes warn not to claim an <code>O(h⁴)</code> remainder without more smoothness.</li>
+      <li>P3: Codex proved the 2-D/3-D second-order stencils in about 10 min.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide" data-min="68">
+  <h2>Stencils</h2>
+  <div class="cols">
+    <div>
+      <div class="goal"><span class="lbl">5-point Laplacian, O(h²)</span>        1  [ .  1  . ]
+  Δf ≈ ── [ 1 −4  1 ]
+       h² [ .  1  . ]</div>
+      <p class="small">3-D: the 7-point stencil (−6 in the centre, 1 on the six faces).</p>
+    </div>
+    <div>
+      <div class="box info small"><b>Mehrstellen (compact, O(h⁴))</b>Use the 8 neighbours, and also correct the right-hand side, <code>f + (h²/12) Δ₅f</code>, so that the <code>O(h²)</code> errors cancel.</div>
+      <div class="box warn small"><b>P3</b>Needs a multivariable Taylor bound that holds <em>uniformly</em>. Codex first weakened it to 1-D; after the guardrail reminder it left a <code>sorry</code>, which Aristotle closed in about 12 min.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="71">
+  <h2>Experiment: truncation vs rounding</h2>
+  <pre class="lean sm">
+def d2 (f : Float → Float) (x h : Float) : Float :=
+  (f (x + h) - 2.0 * f x + f (x - h)) / (h * h)
+def d2err (h : Float) : Float := (d2 Float.sin 1.0 h - (-(Float.sin 1.0))).abs
+#eval [1e-1, 1e-2, 1e-3, 1e-4, 1e-5, 1e-6].map (sci ∘ d2err)
+</pre>
+  <table class="grid">
+    <tr><th>h</th><td>1e-1</td><td>1e-2</td><td>1e-3</td><td>1e-4</td><td>1e-5</td><td>1e-6</td></tr>
+    <tr><th>error</th><td>7.0e-4</td><td>7.0e-6</td><td>7.0e-8</td><td><b>3.0e-9</b></td><td>7.6e-7</td><td>7.8e-5</td></tr>
+  </table>
+  <p class="small">÷100 per row, as O(h²) predicts, until <b>rounding error ≈ u / h²</b> takes over. Theorems over ℝ and behaviour in <code>Float</code> are different layers; P3 treats them separately.</p>
+</section>
+
+<section class="slide" data-min="73">
+  <h2>Iterative solvers and the spectral radius</h2>
+  <div class="cols">
+    <ul class="small">
+      <li><b>Stationary methods</b> (Jacobi, Gauss–Seidel): <code>x_{k+1} = G x_k + c</code>, so the error obeys <code>e_k = Gᵏ e₀</code>.</li>
+      <li><b>Spectral radius</b> <code>ρ(G) = max |λ|</code>. Eigenvalues may be <em>complex</em> even for real <code>G</code>.</li>
+      <li><b>Theorem</b>: converges for every start ⇔ <code>ρ(G) &lt; 1</code>.</li>
+      <li><b>Gelfand</b>: <code>ρ(G) = lim ‖Gᵏ‖^{1/k}</code>.</li>
+      <li><b>Reich</b>: Gauss–Seidel converges for symmetric positive definite <code>A</code>.</li>
+    </ul>
+    <div class="box warn small"><b>P3's ℝ vs ℂ lesson</b>Mathlib defines spectral radius over ℂ-algebras, so Claude made the input matrices complex. The fix: keep ℝ matrices and state the spectral condition on the complexified matrix via <code>algebraMap ℝ ℂ</code>.</div>
+  </div>
+</section>
+
+<section class="slide" data-min="76">
+  <h2>Experiment: Jacobi converges, or not</h2>
+  <pre class="lean sm">
+def jacobiStep (a b c d e f : Float) (x : Float × Float) : Float × Float :=
+  ((e - b * x.2) / a, (f - c * x.1) / d)
+
+-- [[4, 1], [2, 5]] x = (1, 2):  ρ = √0.1 ≈ 0.32
+#eval iterate (jacobiStep 4 1 2 5 1 2) 50 (0, 0)   -- (0.166667, 0.333333) = (1/6, 1/3)
+
+-- [[1, 3], [2, 1]] x = (4, 3):  solution (1, 1), but ρ = √6 ≈ 2.45
+#eval iterate (jacobiStep 1 3 2 1 4 3) 20 (0, 0)   -- (-60466175.000000, -60466175.000000)
+</pre>
+  <p class="small">Same algorithm, same code; the <b>hypothesis</b> <code>ρ &lt; 1</code> is what separates them. Leave it out of a theorem and the theorem is false; assume something stronger than needed and it's weaker than the paper's.</p>
+</section>
+
+<section class="slide" data-min="78">
+  <h2>Krylov methods: conjugate gradient</h2>
+  <div class="cols">
+    <ul class="small">
+      <li>Solves <code>Ax = b</code> for <b>symmetric positive definite</b> <code>A</code>.</li>
+      <li>Residuals mutually orthogonal; search directions <code>A</code>-conjugate: <code>pᵢᵀ A pⱼ = 0</code>.</li>
+      <li>Exact arithmetic: terminates in ≤ n steps.</li>
+      <li>Error bound via <b>Chebyshev polynomials</b> and condition number κ:<br><code>‖e_k‖_A ≤ 2 ((√κ − 1)/(√κ + 1))ᵏ ‖e₀‖_A</code></li>
+      <li><b>PCG</b>: CG on a preconditioned system.</li>
+    </ul>
+    <div class="box warn small"><b>P3</b>Claude proved 8 of 11 lemmas (~3 h) and left 3 honest <code>sorry</code>s needing spectral bounds and Chebyshev theory missing from Mathlib. Aristotle closed them (~6 h).</div>
+  </div>
+</section>
+
+<section class="slide" data-min="80">
+  <h2>Floating point (IEEE-754 binary64)</h2>
+  <div class="cols">
+    <div>
+      <ul class="small">
+        <li><code>fl(a ∘ b) = (a ∘ b)(1 + δ)</code>, <code>|δ| ≤ u = 2⁻⁵³ ≈ 1.11·10⁻¹⁶</code></li>
+        <li>…only if nothing <b>overflows or underflows</b>.</li>
+        <li><b>FLX</b>: model with unbounded exponent. <b>FLT</b>: bounded exponent, so overflow and underflow are possible.</li>
+      </ul>
+      <div class="box warn small"><b>P3</b>The agent read "assume no overflow/underflow" as the FLX model; it should have been an FLT precondition.</div>
+    </div>
+    <pre class="lean xs">
+#eval (0.1 + 0.2 : Float) == 0.3      -- false
+#eval sci ((0.1 + 0.2) - 0.3)         -- "5.551115e-17"
+#eval ((1e16 + 1.0) + 1.0 : Float) == 1e16
+                                       -- true
+#eval sci ((1e16 + (1.0 + 1.0)) - 1e16)
+                                       -- "2.000000e0"
+#eval ((1e308 * 10.0) : Float)        -- inf
+</pre>
+  </div>
+</section>
+
+<section class="slide" data-min="82">
+  <h2>Summation error: recursive vs tree</h2>
+  <div class="cols">
+    <div>
+      <div class="goal"><span class="lbl">Higham's constant</span>γₙ = n u / (1 − n u)</div>
+      <ul class="small">
+        <li>Left-to-right sum of n terms: bound with <code>γ_{n−1}</code>.</li>
+        <li>Pairwise / tree (parallel) reduction: <code>γ_{⌈log₂ n⌉}</code>.</li>
+        <li><b>Forward error</b>: distance to the true answer.</li>
+        <li><b>Backward error</b>: the computed sum is the <em>exact</em> sum of slightly perturbed inputs, <code>ŝ = Σ xᵢ(1 + θᵢ)</code>, <code>|θᵢ| ≤ γ_depth</code>. P3 proves this kind of bound.</li>
+      </ul>
+    </div>
+    <pre class="lean sm">
+#eval sci (gamma 1000000)   -- "1.110223e-10"
+#eval sci (gamma 20)        -- "2.220446e-15"
+
+-- 10^6 copies of 0.1; exact sum 100000
+#eval sci (sumLeft (tenths 1000000) - 100000.0)
+                             -- "1.332883e-6"
+#eval sci (sumTree (tenths 1000000) - 100000.0)
+                             -- "0"
+</pre>
+  </div>
+</section>
+
+<section class="slide" data-min="84">
+  <h2>Kronecker products and program equivalence</h2>
+  <div class="cols">
+    <ul class="small">
+      <li><code>A ⊗ B = [aᵢⱼ B]</code>; <code>Iₘ ⊗ B</code> applies <code>B</code> to <code>m</code> contiguous blocks.</li>
+      <li><b>SPIRAL</b> generates fast kernels: SPL (matrix formulas) → Σ-SPL (loops) → icode (imperative code).</li>
+      <li>P3 proves: a sum of gather–compute–scatter loops in Σ-SPL equals <code>I ⊗ B</code> in SPL.</li>
+      <li>Key step: paired indices <code>(i, j)</code> ↔ flattened index <code>i·n + j</code>.</li>
+    </ul>
+    <div class="box ok small"><b>Result</b>Codex formalized it in one 4 min 18 s run with no follow-up: when the statement is clear and the theory exists, agents are good "local proof engineers".</div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide" data-min="85">
+  <h2>Reading guide</h2>
+  <table class="grid small">
+    <tr><th>Paper</th><th>Read first</th><th>Keep in mind</th></tr>
+    <tr><td><span class="pill p1">P1</span></td><td>§2 example, then §3–5; Theorems 7, 8, 23, 24. Skip appendix proofs at first.</td>
+        <td>Why does safety need soundness but not a good candidate pool? Why does the ablation without the graph fail?</td></tr>
+    <tr><td><span class="pill p2">P2</span></td><td>All of it (short). Appendices A–B: the prompt and the strategy cards.</td>
+        <td>Explain each term of S. Why does the host, not the model, own the checker?</td></tr>
+    <tr><td><span class="pill p3">P3</span></td><td>§1–2, then one case study per layer, with Part IV beside you.</td>
+        <td>Classify each failure: wrong statement (drift), missing library theory, or wrong model (FLX/FLT, ℝ/ℂ).</td></tr>
+  </table>
+</section>
+
+<section class="slide" data-min="88">
+  <h2>Summary and homework</h2>
+  <div class="cols">
+    <ul class="small">
+      <li><b>Entailment</b> orders formulas by strength; solvers check it via <b>unsat</b>.</li>
+      <li><b>Sufficient</b> is safe to enforce, <b>necessary</b> safe to rely on.</li>
+      <li><b>Adjunctions</b> give the tightest local question per edge.</li>
+      <li><b>Kernels</b> check proofs, not statements; <code>#print axioms</code> shows what you trust.</li>
+      <li><b>Sound</b> errors cost safety, <b>complete</b> errors cost tightness.</li>
+      <li>Numerical theorems live in layers: ℝ, algorithm, <code>Float</code>, code.</li>
+    </ul>
+    <div class="box ok small"><b>Homework</b>
+      1. <code>exercises.md</code> Part A (paper) and Part B (Lean: <code>Prereq/Exercises.lean</code>).<br>
+      2. Read Paper 2 in full and Paper 1 §1–2.<br>
+      3. Bring one question about each to the next session.</div>
+  </div>
+</section>
+
+</div>
+<script src="deck.js"></script>
+</body>
+</html>

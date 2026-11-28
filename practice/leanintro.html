@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: Lean 4, from functions to induction · Formal Proof in the Age of AI</title>
+<meta name="description" content="Logic, proof and numbers: from first ideas to three research papers">
+<script>try{var t=localStorage.getItem('fp-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,500&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='white' font-family='serif'%3E%E2%8A%A2%3C/text%3E%3C/svg%3E">
+</head>
+<body class="kind-practice s-undergraduate" data-root="../" data-page="practice/leanintro.html">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <button class="icon-btn menu-btn" type="button" aria-label="Open the course path" aria-expanded="false">☰</button>
+  <a class="brand" href="../index.html"><span class="logo" aria-hidden="true">⊢</span><span class="brand-text">Formal Proof <em>in the Age of AI</em></span></a>
+  <nav class="top-links" aria-label="Main">
+    <a href="../journey.html">Journey</a><a href="../concepts.html">Concepts</a><a href="../papers/index.html">Papers</a><a href="../code/index.html">Code</a>
+  </nav>
+  <button class="search-btn" type="button" aria-label="Search the course"><span aria-hidden="true">⌕</span><span class="search-label">Search</span><kbd>/</kbd></button>
+  <button class="icon-btn speak-btn" type="button" aria-label="Speak aloud" aria-haspopup="menu" title="Speak aloud (or right-click the text)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+  <button class="icon-btn speech-settings-btn" type="button" aria-label="Voice settings" title="Voice settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme">◐</button>
+</header>
+<div class="layout">
+<aside class="sidebar" id="sidebar"><nav class="side-nav" aria-label="Course path"><div class="side-head">Your path</div><ol class="path"><li class="path-stage s-prerequisite"><details><summary><span class="stage-dot">1</span>Prerequisite</summary><ul><li><a class="nav-intro" href="../stages/prerequisite.html">Start here</a></li><li><a class="nav-lec" href="../lectures/b1.html" data-lecture="b1"><span class="nav-code">B1</span> When is a formula right?<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-lec" href="../lectures/b2.html" data-lecture="b2"><span class="nav-code">B2</span> Machines that check, machines that guess, numbers that round<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-practice" href="prereq.html">Practice</a></li><li><a class="nav-gate" href="../stages/prerequisite-checkpoint.html">Checkpoint</a></li></ul></details></li><li class="path-stage s-undergraduate"><details open><summary><span class="stage-dot">2</span>Undergraduate</summary><ul><li><a class="nav-intro" href="../stages/undergraduate.html">Start here</a></li><li><a class="nav-lec" href="../lectures/u1.html" data-lecture="u1"><span class="nav-code">U1</span> Programs you can trust<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-lec" href="../lectures/u2.html" data-lecture="u2"><span class="nav-code">U2</span> Propositions are types, proofs are programs<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-lec" href="../lectures/u3.html" data-lecture="u3"><span class="nav-code">U3</span> Before you read<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-practice" href="leanintro.html" aria-current="page">Practice</a></li><li><a class="nav-gate" href="../stages/undergraduate-checkpoint.html">Checkpoint</a></li></ul></details></li><li class="path-stage s-graduate"><details><summary><span class="stage-dot">3</span>Graduate</summary><ul><li><a class="nav-intro" href="../stages/graduate.html">Start here</a></li><li><a class="nav-lec" href="../lectures/g1.html" data-lecture="g1"><span class="nav-code">G1</span> Specifications as a lattice<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-lec" href="../lectures/g2.html" data-lecture="g2"><span class="nav-code">G2</span> Trust, search and finite precision<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-practice" href="graduate.html">Practice</a></li><li><a class="nav-gate" href="../stages/graduate-checkpoint.html">Checkpoint</a></li></ul></details></li><li class="path-stage s-papers"><details><summary><span class="stage-dot">★</span>The papers</summary><ul><li><a class="nav-intro" href="../papers/index.html">Before you read</a></li><li><a class="nav-lec" href="../papers/p1.html"><span class="nav-code">P1</span> Safe Autoformalization</a></li><li><a class="nav-lec" href="../papers/p2.html"><span class="nav-code">P2</span> Verified Proof Refactoring</a></li><li><a class="nav-lec" href="../papers/p3.html"><span class="nav-code">P3</span> AI-Assisted Scientific Computing</a></li><li><a class="nav-finale" href="../finale.html">Finale: three papers, one idea</a></li></ul></details></li></ol><div class="side-head">Your threads</div><ul class="meters"><li class="meter t-formula" data-thread="formula"><a href="../journey.html#thread-formula"><span class="meter-label">① When is a formula right?</span><span class="meter-bar"><span class="meter-fill"></span></span><span class="meter-count"></span><span class="meter-aha" title="Aha reached">★</span></a></li><li class="meter t-trust" data-thread="trust"><a href="../journey.html#thread-trust"><span class="meter-label">② Who checks the checker?</span><span class="meter-bar"><span class="meter-fill"></span></span><span class="meter-count"></span><span class="meter-aha" title="Aha reached">★</span></a></li><li class="meter t-numbers" data-thread="numbers"><a href="../journey.html#thread-numbers"><span class="meter-label">③ Numbers that round</span><span class="meter-bar"><span class="meter-fill"></span></span><span class="meter-count"></span><span class="meter-aha" title="Aha reached">★</span></a></li><li class="meter t-guess" data-thread="guess"><a href="../journey.html#thread-guess"><span class="meter-label">④ Machines that guess</span><span class="meter-bar"><span class="meter-fill"></span></span><span class="meter-count"></span><span class="meter-aha" title="Aha reached">★</span></a></li></ul><div class="side-links"><a href="../journey.html">The journey map</a><a href="../concepts.html">Concept index</a><a href="../code/index.html">Code library</a><a href="../instructors.html">For instructors</a></div></nav></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="main">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> <span>›</span> <a href="../stages/undergraduate.html">Stage 2: Undergraduate</a> <span>›</span> <span>Practice</span></nav>
+<div class="content-wrap has-toc">
+<article class="content" data-readable>
+<header class="page-head s-undergraduate"><p class="eyebrow">Stage 2 · Practice · goes with <a class="lec-link s-undergraduate" href="../lectures/u1.html">U1</a> <a class="lec-link s-undergraduate" href="../lectures/u2.html">U2</a></p><h1>Practice: Lean 4, from functions to induction</h1></header><div class="lead"><p>Part A goes with U1, Parts B–D with U2. In Lean, the machine tells you instantly whether you're right, so the solutions here are less about the answer and more about <em>a</em> clean way to get there. Many proofs are correct; any proof Lean accepts counts.</p></div>
+<p>Open <code>Exercises.lean</code> (below) and work through the <code>sorry</code>s in order. When you get stuck, do what every formaliser does: look at the goal, state the lemma you wish you had, and prove that first. D1 mirrors the <code>add_comm</code> worked example closely; D4 (the tree mirror) is the challenge.</p><div class="code-grid"><a class="code-card" href="../code/lecture/lean-intro/LeanIntro/Exercises.lean.html"><span class="code-ext">lean</span><strong>Exercises.lean</strong><span class="code-path">lecture/lean-intro/LeanIntro/Exercises.lean</span></a><a class="code-card" href="../code/lecture/lean-intro/LeanIntro/Solutions.lean.html"><span class="code-ext">lean</span><strong>Solutions.lean</strong><span class="code-path">lecture/lean-intro/LeanIntro/Solutions.lean</span></a></div><div class="prose practice-pre"><p>You need a working Lean 4 install (see Lecture 1, <em>Installing Lean</em>). An alternative is the online editor at <a href="https://live.lean-lang.org/" class="ext">https://live.lean-lang.org/</a>.</p>
+<p>The exercises are also in machine-readable form in
+<a href="../code/lecture/lean-intro/LeanIntro/Exercises.lean.html"><code>lean-intro/LeanIntro/Exercises.lean</code></a>.
+Open the <code>lean-intro</code> folder in VS Code, edit that file, and replace each <code>sorry</code> with your answer.
+You're finished when Lean no longer warns <em>declaration uses 'sorry'</em>.</p>
+<p>The exercises use definitions from the lectures: <code>Tree</code>, <code>t1</code>, <code>myLength</code>, <code>myReverse</code>, <code>myMap</code> (Lecture 1)
+and <code>MyNat</code> with <code>add_succ</code> (Lectures 1 and 2).</p>
+<p>Solutions are in <a href="leanintro.html"><code>solutions.md</code></a>. Try the exercises yourself first.</p>
+<hr></div><h2 id="part-a">Part A: Functional programming (after Lecture 1)</h2><div class="prose"></div><section class="exercise t-trust" id="ex-A1"><div class="ex-head"><span class="ex-id">A1</span><span class="thread-badge t-trust" title="Thread 2: Who checks the checker?">②</span></div><div class="prose"><p><strong>A1.</strong> Define <code>triple : Nat → Nat</code> so that <code>#eval triple 14</code> prints <code>42</code>.</p></div></section><section class="exercise t-trust" id="ex-A2"><div class="ex-head"><span class="ex-id">A2</span><span class="thread-badge t-trust" title="Thread 2: Who checks the checker?">②</span></div><div class="prose"><p><strong>A2.</strong> Define <code>myProduct : List Nat → Nat</code>, the product of a list. What should the product of the
+empty list be, and why?  Test: <code>#eval myProduct [1, 2, 3, 4]</code> should print <code>24</code>.</p></div></section><section class="exercise t-trust" id="ex-A3"><div class="ex-head"><span class="ex-id">A3</span><span class="thread-badge t-trust" title="Thread 2: Who checks the checker?">②</span></div><div class="prose"><p><strong>A3.</strong> Using the <code>Tree</code> type from the lecture, define <code>treeToList : Tree α → List α</code>. It should list the
+elements <em>in order</em>: left subtree, then the root, then the right subtree.
+Test: <code>#eval treeToList t1</code> should print <code>[1, 2, 3]</code>.</p></div></section><section class="exercise t-trust" id="ex-A4"><div class="ex-head"><span class="ex-id">A4</span><span class="thread-badge t-trust" title="Thread 2: Who checks the checker?">②</span></div><div class="prose"><p><strong>A4.</strong> Define a structure <code>Rect</code> with fields <code>width</code> and <code>height</code> (both <code>Nat</code>), and a function
+<code>Rect.area</code>. Check that <code>(Rect.mk 3 4).area</code> evaluates to <code>12</code>.</p></div></section><details class="reveal solution part-solution"><summary>Show the solutions for Part A: Functional programming (after Lecture 1)</summary><div class="reveal-body prose"><pre class="code"><code class="language-lean">def triple (n : Nat) : Nat := 3 * n
+#eval triple 14                      -- 42
+
+-- The empty product is 1, the identity for *, so that
+-- myProduct (xs ++ ys) = myProduct xs * myProduct ys still holds.
+def myProduct : List Nat → Nat
+  | []      =&gt; 1
+  | x :: xs =&gt; x * myProduct xs
+#eval myProduct [1, 2, 3, 4]         -- 24
+
+def treeToList {α : Type} : Tree α → List α
+  | .leaf       =&gt; []
+  | .node l x r =&gt; treeToList l ++ [x] ++ treeToList r
+#eval treeToList t1                  -- [1, 2, 3]
+
+structure Rect where
+  width  : Nat
+  height : Nat
+  deriving Repr
+
+def Rect.area (r : Rect) : Nat := r.width * r.height
+#eval (Rect.mk 3 4).area             -- 12</code></pre></div></details><h2 id="part-b">Part B: Logic (after Lecture 2)</h2><div class="prose"><p>Prove each statement for arbitrary propositions <code>p q r : Prop</code>. Try at least one in <strong>term mode</strong>
+(a <code>fun ... =&gt; ...</code> expression) and at least one in <strong>tactic mode</strong> (<code>by ...</code>).</p>
+<div class="table-wrap"><table><thead><tr><th></th><th>Statement</th></tr></thead><tbody><tr><td><strong>B1</strong></td><td><code>p ∧ q → p</code></td></tr><tr><td><strong>B2</strong></td><td><code>p ∨ p → p</code></td></tr><tr><td><strong>B3</strong></td><td><code>(p → q) → (q → r) → (p → r)</code></td></tr><tr><td><strong>B4</strong></td><td><code>(p ∧ q) ∧ r ↔ p ∧ (q ∧ r)</code></td></tr><tr><td><strong>B5</strong></td><td><code>¬(p ∨ q) → ¬p</code> (remember that <code>¬x</code> means <code>x → False</code>)</td></tr></tbody></table></div></div><details class="reveal solution part-solution"><summary>Show the solutions for Part B: Logic (after Lecture 2)</summary><div class="reveal-body prose"><pre class="code"><code class="language-lean">variable (p q r : Prop)
+
+-- Term mode: h.1 is the left component of the pair h.
+theorem B1 : p ∧ q → p :=
+  fun h =&gt; h.1
+
+-- Case analysis on the disjunction; both cases are the same.
+theorem B2 : p ∨ p → p := by
+  intro h
+  cases h with
+  | inl hp =&gt; exact hp
+  | inr hp =&gt; exact hp
+
+theorem B3 : (p → q) → (q → r) → (p → r) := by
+  intro hpq hqr hp
+  exact hqr (hpq hp)
+
+-- Anonymous-constructor patterns ⟨_, _⟩ take nested pairs apart.
+theorem B4 : (p ∧ q) ∧ r ↔ p ∧ (q ∧ r) := by
+  constructor
+  · intro ⟨⟨hp, hq⟩, hr⟩
+    exact ⟨hp, ⟨hq, hr⟩⟩
+  · intro ⟨hp, ⟨hq, hr⟩⟩
+    exact ⟨⟨hp, hq⟩, hr⟩
+
+-- ¬p is p → False, so `intro hp` works; the goal becomes False.
+theorem B5 : ¬(p ∨ q) → ¬p := by
+  intro hnpq hp
+  apply hnpq        -- goal: p ∨ q
+  exact Or.inl hp</code></pre></div></details><h2 id="part-c">Part C: Automation (after Lecture 2)</h2><div class="prose"><p>Each of these takes a single tactic. Find out which one.</p></div><section class="exercise t-trust" id="ex-C1"><div class="ex-head"><span class="ex-id">C1</span><span class="thread-badge t-trust" title="Thread 2: Who checks the checker?">②</span></div><div class="prose"><p><strong>C1.</strong> <code>∀ n : Nat, n * 1 = n</code></p></div></section><section class="exercise t-trust" id="ex-C2"><div class="ex-head"><span class="ex-id">C2</span><span class="thread-badge t-trust" title="Thread 2: Who checks the checker?">②</span></div><div class="prose"><p><strong>C2.</strong> <code>a ≤ b → a &lt; b + 1</code> for <code>a b : Nat</code></p></div></section><section class="exercise t-trust" id="ex-C3"><div class="ex-head"><span class="ex-id">C3</span><span class="thread-badge t-trust" title="Thread 2: Who checks the checker?">②</span></div><div class="prose"><p><strong>C3.</strong> <code>2 ^ 10 = 1024</code></p></div></section><section class="exercise t-trust" id="ex-C4"><div class="ex-head"><span class="ex-id">C4</span><span class="thread-badge t-trust" title="Thread 2: Who checks the checker?">②</span></div><div class="prose"><p><strong>C4.</strong> <code>∃ n : Nat, n + n = 10</code> (this one needs a witness first)</p></div></section><details class="reveal solution part-solution"><summary>Show the solutions for Part C: Automation (after Lecture 2)</summary><div class="reveal-body prose"><pre class="code"><code class="language-lean">theorem C1 (n : Nat) : n * 1 = n := by simp
+theorem C2 (a b : Nat) (h : a ≤ b) : a &lt; b + 1 := by omega
+theorem C3 : 2 ^ 10 = 1024 := by decide
+theorem C4 : ∃ n : Nat, n + n = 10 := ⟨5, rfl⟩</code></pre>
+<ul><li><code>simp</code> knows <code>Nat.mul_one</code>. <code>omega</code> would also work here, because multiplying by a literal is linear.</li><li><code>omega</code> decides linear arithmetic over <code>Nat</code> and <code>Int</code>.</li><li><code>decide</code> evaluates the decidable proposition <code>2 ^ 10 = 1024</code> to <code>true</code>.</li><li>In C4 the witness is <code>5</code>, and the remaining goal <code>5 + 5 = 10</code> holds by computation (<code>rfl</code>).</li></ul></div></details><h2 id="part-d">Part D: Induction (after Lecture 2)</h2><div class="prose"></div><section class="exercise t-trust" id="ex-D1"><div class="ex-head"><span class="ex-id">D1</span><span class="thread-badge t-trust" title="Thread 2: Who checks the checker?">②</span></div><div class="prose"><p><strong>D1.</strong> Prove that addition on <code>MyNat</code> is associative:
+<code>a + b + c = a + (b + c)</code>.
+<em>Hint:</em> do induction on <code>c</code>, because <code>add</code> recurses on its second argument. You'll need <code>add_succ</code>.</p></div></section><section class="exercise t-trust" id="ex-D2"><div class="ex-head"><span class="ex-id">D2</span><span class="thread-badge t-trust" title="Thread 2: Who checks the checker?">②</span></div><div class="prose"><p><strong>D2.</strong> Prove <code>myMap f (xs ++ ys) = myMap f xs ++ myMap f ys</code>.</p></div></section><section class="exercise t-trust" id="ex-D3"><div class="ex-head"><span class="ex-id">D3</span><span class="thread-badge t-trust" title="Thread 2: Who checks the checker?">②</span></div><div class="prose"><p><strong>D3.</strong> Prove <code>myLength (myReverse xs) = myLength xs</code>.
+<em>Hint:</em> use the lemma <code>L2.myLength_append</code> from the lecture.</p></div></section><section class="exercise t-trust" id="ex-D4"><div class="ex-head"><span class="ex-id">D4</span><span class="thread-badge t-trust" title="Thread 2: Who checks the checker?">②</span></div><div class="prose"><p><strong>D4 (challenge).</strong> Prove that mirroring a tree keeps its size: <code>t.mirror.size = t.size</code>.
+<em>Hint:</em> <code>induction t</code> gives you <strong>two</strong> induction hypotheses in the <code>node</code> case.</p>
+<hr>
+<h3 id="ex-D4-going-further">Going further<a class="anchor" href="#ex-D4-going-further" aria-label="Link to this section">#</a></h3>
+<ul><li>Play worlds 1–4 of the <strong>Natural Number Game</strong>: <a href="https://adam.math.hhu.de/#/g/leanprover-community/nng4" class="ext">https://adam.math.hhu.de/#/g/leanprover-community/nng4</a></li><li>Work through chapters 2–3 of <strong>Theorem Proving in Lean 4</strong>: <a href="https://lean-lang.org/theorem_proving_in_lean4/" class="ext">https://lean-lang.org/theorem_proving_in_lean4/</a></li></ul></div></section><details class="reveal solution part-solution"><summary>Show the solutions for Part D: Induction (after Lecture 2)</summary><div class="reveal-body prose"><pre class="code"><code class="language-lean">open MyNat
+
+theorem myNat_add_assoc (a b c : MyNat) : a + b + c = a + (b + c) := by
+  induction c with
+  | zero =&gt; rfl                       -- both sides compute to a + b
+  | succ c ih =&gt;
+    -- goal: a + b + succ c = a + (b + succ c)
+    rw [add_succ, add_succ, add_succ, ih]
+    -- succ (a + b + c) = a + (b + succ c)
+    -- succ (a + b + c) = a + succ (b + c)
+    -- succ (a + b + c) = succ (a + (b + c))
+    -- then ih closes it
+
+open L1
+
+theorem myMap_append {α β : Type} (f : α → β) (xs ys : List α) :
+    myMap f (xs ++ ys) = myMap f xs ++ myMap f ys := by
+  induction xs with
+  | nil =&gt; simp [myMap]
+  | cons x xs ih =&gt; simp [myMap, ih]
+
+theorem myLength_myReverse {α : Type} (xs : List α) :
+    myLength (myReverse xs) = myLength xs := by
+  induction xs with
+  | nil =&gt; rfl
+  | cons x xs ih =&gt;
+    simp only [myReverse, L2.myLength_append, ih, myLength]
+    -- goal: myLength xs + 1 = 1 + myLength xs
+    omega
+
+theorem size_mirror {α : Type} (t : Tree α) : t.mirror.size = t.size := by
+  induction t with
+  | leaf =&gt; rfl
+  | node l x r ihl ihr =&gt;
+    simp only [Tree.mirror, Tree.size, ihl, ihr]
+    -- goal: r.size + 1 + l.size = l.size + 1 + r.size
+    omega</code></pre>
+<p><strong>Notes on D.</strong></p>
+<ul><li>In D1 you must induct on <code>c</code>. Inducting on <code>a</code> gets stuck, because <code>a + b</code> only computes when the
+<em>second</em> argument is a constructor.</li><li>In D3 the lemma <code>myLength_append</code> does the real work. Proving a helper lemma first is the normal way to
+structure larger proofs.</li><li>In D4 the <code>node</code> case has two recursive subtrees, so it has two induction hypotheses, <code>ihl</code> and <code>ihr</code>.</li></ul></div></details>
+<nav class="prevnext" aria-label="Previous and next"><a class="prev" href="../lectures/u3.html"><span>← Previous</span>U3 · Before you read</a><a class="next" href="../stages/undergraduate-checkpoint.html"><span>Next →</span>Checkpoint 2</a></nav>
+</article>
+<aside class="toc" aria-label="On this page"><div class="toc-head">On this page</div><ol><li class="l2"><a href="#part-a">Part A: Functional programming (after Lecture 1)</a></li><li class="l2"><a href="#part-b">Part B: Logic (after Lecture 2)</a></li><li class="l2"><a href="#part-c">Part C: Automation (after Lecture 2)</a></li><li class="l2"><a href="#part-d">Part D: Induction (after Lecture 2)</a></li></ol></aside>
+</div>
+<footer class="site-footer"><p>Formal Proof in the Age of AI · built from the course sources by <code>web/build.py</code>. Lecture material © its authors; papers © their authors (arXiv preprints).</p></footer>
+</main>
+</div>
+<div class="search-overlay" id="search" hidden>
+  <div class="search-box" role="dialog" aria-modal="true" aria-label="Search">
+    <input type="search" id="search-input" placeholder="Search notes, guides, papers, code titles…" autocomplete="off">
+    <ol id="search-results"></ol>
+    <p class="search-hint"><kbd>↑</kbd><kbd>↓</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close</p>
+  </div>
+</div>
+<script src="../assets/course.js"></script>
+<script src="../assets/site.js" defer></script>
+<script src="../assets/speak-lexicon.js" defer></script>
+<script src="../assets/speak.js" defer></script>
+</body>
+</html>

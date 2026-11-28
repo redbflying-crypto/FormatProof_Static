@@ -1,0 +1,169 @@
+/* Minimal self-hosted slide engine for the Lean 4 lectures. No external dependencies. */
+:root {
+  --bg: #f6f5f1;
+  --slide: #ffffff;
+  --ink: #1d2330;
+  --muted: #5d6676;
+  --accent: #2f5fd0;
+  --accent-soft: #e6edfc;
+  --warn: #b5541c;
+  --warn-soft: #fbeee5;
+  --ok: #217a4b;
+  --ok-soft: #e5f4ec;
+  --code-bg: #f3f4f7;
+  --code-ink: #1d2330;
+  --kw: #8a2bb9;
+  --tac: #2f5fd0;
+  --ty: #0f7b6c;
+  --cm: #7c8595;
+  --str: #b5541c;
+  --rule: #dde0e6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12151b; --slide: #1a1e26; --ink: #e7e9ee; --muted: #9aa3b2;
+    --accent: #7aa2ff; --accent-soft: #23304d; --warn: #f0a070; --warn-soft: #3a2a20;
+    --ok: #6fd3a0; --ok-soft: #1f3529; --code-bg: #232833; --code-ink: #e7e9ee;
+    --kw: #d79cff; --tac: #8fb0ff; --ty: #5fd4c0; --cm: #7f8898; --str: #f0a070; --rule: #2e3441;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12151b; --slide: #1a1e26; --ink: #e7e9ee; --muted: #9aa3b2;
+  --accent: #7aa2ff; --accent-soft: #23304d; --warn: #f0a070; --warn-soft: #3a2a20;
+  --ok: #6fd3a0; --ok-soft: #1f3529; --code-bg: #232833; --code-ink: #e7e9ee;
+  --kw: #d79cff; --tac: #8fb0ff; --ty: #5fd4c0; --cm: #7f8898; --str: #f0a070; --rule: #2e3441;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  overflow: hidden;
+}
+code, pre {
+  font-family: "JuliaMono", "Cascadia Code", "DejaVu Sans Mono", "Menlo", "Consolas", monospace;
+}
+
+/* Stage: a fixed 1280x720 canvas scaled to fit the window. */
+#stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: center; }
+.slide {
+  position: absolute; inset: 0; display: none; flex-direction: column;
+  background: var(--slide); border-radius: 14px; padding: 48px 64px 56px;
+  box-shadow: 0 8px 40px rgba(0,0,0,.12); overflow: hidden;
+}
+.slide.active { display: flex; }
+
+.slide h1 { font-size: 54px; margin: 0 0 12px; letter-spacing: -0.5px; line-height: 1.1; }
+.slide h2 { font-size: 38px; margin: 0 0 22px; letter-spacing: -0.3px; color: var(--ink); }
+.slide h2 .tag {
+  font-size: 15px; font-weight: 600; vertical-align: middle; margin-left: 10px;
+  padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent);
+}
+.slide h3 { font-size: 22px; margin: 0 0 8px; color: var(--accent); }
+.slide p, .slide li { font-size: 24px; line-height: 1.45; }
+.slide p { margin: 0 0 14px; }
+.slide ul, .slide ol { margin: 0 0 14px; padding-left: 30px; }
+.slide li { margin-bottom: 8px; }
+.slide li li { font-size: 21px; margin-bottom: 4px; }
+.slide .small, .slide .small li { font-size: 19px; }
+.slide .muted { color: var(--muted); }
+.slide a { color: var(--accent); }
+.slide code { background: var(--code-bg); padding: 1px 6px; border-radius: 5px; font-size: .9em; }
+
+.slide pre {
+  background: var(--code-bg); color: var(--code-ink); border-radius: 10px;
+  padding: 16px 20px; margin: 0 0 14px; font-size: 19px; line-height: 1.42;
+  overflow: auto; white-space: pre; border: 1px solid var(--rule);
+}
+.slide pre.shell { white-space: pre-wrap; word-break: break-all; }
+.slide pre.sm { font-size: 16.5px; }
+.slide pre.xs { font-size: 15px; }
+.slide pre code { background: none; padding: 0; font-size: inherit; }
+.hl-kw { color: var(--kw); font-weight: 600; }
+.hl-tac { color: var(--tac); font-weight: 600; }
+.hl-ty { color: var(--ty); }
+.hl-cm { color: var(--cm); font-style: italic; }
+.hl-str { color: var(--str); }
+.hl-cmd { color: var(--warn); font-weight: 600; }
+
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+.cols.wide-left { grid-template-columns: 1.35fr 1fr; }
+.cols.wide-right { grid-template-columns: 1fr 1.35fr; }
+.cols > * { min-width: 0; }
+
+.box { border-radius: 10px; padding: 14px 18px; margin-bottom: 14px; font-size: 21px; line-height: 1.4; }
+.box.info { background: var(--accent-soft); }
+.box.warn { background: var(--warn-soft); }
+.box.ok { background: var(--ok-soft); }
+.box b:first-child { display: block; margin-bottom: 4px; }
+
+table.grid { border-collapse: collapse; width: 100%; font-size: 20px; }
+table.grid th, table.grid td { border-bottom: 1px solid var(--rule); padding: 7px 10px; text-align: left; vertical-align: top; }
+table.grid th { color: var(--muted); font-weight: 600; font-size: 17px; text-transform: uppercase; letter-spacing: .5px; }
+table.grid td code { font-size: 18px; }
+
+/* Goal-state panel that imitates the VS Code infoview */
+.goal {
+  border: 1px solid var(--rule); border-left: 4px solid var(--ok); border-radius: 8px;
+  background: var(--slide); padding: 10px 14px; margin: 0 0 10px;
+  font-family: "JuliaMono", "Cascadia Code", "DejaVu Sans Mono", "Consolas", monospace; font-size: 17px; white-space: pre; line-height: 1.4;
+}
+.goal .lbl { font-family: "Segoe UI", system-ui, sans-serif; font-size: 13px; color: var(--muted); display: block; margin-bottom: 2px; }
+
+.title-slide { justify-content: center; }
+.title-slide .kicker { font-size: 20px; color: var(--accent); font-weight: 600; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 10px; }
+.title-slide .sub { font-size: 28px; color: var(--muted); margin-bottom: 36px; }
+.section-slide { justify-content: center; background: var(--accent-soft); }
+.section-slide h1 { color: var(--accent); }
+
+.footer {
+  position: absolute; left: 64px; right: 64px; bottom: 18px; display: flex; justify-content: space-between;
+  font-size: 14px; color: var(--muted);
+}
+.timer { font-variant-numeric: tabular-nums; }
+
+#progress { position: fixed; left: 0; top: 0; height: 4px; background: var(--accent); transition: width .2s; z-index: 10; }
+#help {
+  position: fixed; right: 14px; bottom: 10px; font-size: 13px; color: var(--muted); z-index: 10;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+#notes-panel {
+  display: none; position: fixed; left: 0; right: 0; bottom: 0; max-height: 34vh; overflow: auto;
+  background: #111; color: #eee; font-size: 16px; padding: 14px 22px; z-index: 20; line-height: 1.45;
+}
+body.show-notes #notes-panel { display: block; }
+aside.notes { display: none; }
+
+/* Print / PDF: one slide per page */
+@media print {
+  @page { size: 1280px 720px; margin: 0; }
+  html, body { overflow: visible; height: auto; background: #fff; }
+  #stage { position: static; transform: none !important; width: auto; height: auto; }
+  .slide { display: flex !important; position: relative; width: 1280px; height: 720px; page-break-after: always;
+           box-shadow: none; border-radius: 0; }
+  #progress, #help, #notes-panel { display: none !important; }
+}
+
+/* ---- additions for the beginner lectures ---- */
+svg text { fill: var(--ink); font-family: "Segoe UI", system-ui, sans-serif; }
+svg .edge { stroke: var(--muted); stroke-width: 2; fill: none; }
+svg .node { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
+svg .node.suf { fill: var(--warn-soft); stroke: var(--warn); }
+svg .node.nec { fill: var(--ok-soft); stroke: var(--ok); }
+svg .set { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; fill-opacity: .55; }
+svg .set2 { fill: var(--ok-soft); stroke: var(--ok); stroke-width: 2; fill-opacity: .7; }
+svg .pass { fill: var(--ok); }
+svg .fail { fill: var(--rule); stroke: var(--muted); }
+.big { font-size: 30px; }
+.center { text-align: center; }
+.pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 16px; font-weight: 600; margin-right: 6px; }
+.p1 { background: var(--accent-soft); color: var(--accent); }
+.p2 { background: var(--ok-soft); color: var(--ok); }
+.p3 { background: var(--warn-soft); color: var(--warn); }
+.quiz { background: var(--warn-soft); }
+.quiz h2::before { content: "✋ "; }
+.quiz ol li { margin-bottom: 14px; }
+.answer { color: var(--muted); font-size: 17px; font-style: italic; }
+.appendix h2::after { content: "appendix · optional"; font-size: 15px; font-weight: 600; vertical-align: middle; margin-left: 12px;
+  padding: 3px 10px; border-radius: 999px; background: var(--code-bg); color: var(--muted); }
+table.grid td.c, table.grid th.c { text-align: center; }

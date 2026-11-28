@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MathlibTaste.lean · Formal Proof in the Age of AI</title>
+<meta name="description" content="Logic, proof and numbers: from first ideas to three research papers">
+<script>try{var t=localStorage.getItem('fp-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,500&display=swap">
+<link rel="stylesheet" href="../../../assets/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='white' font-family='serif'%3E%E2%8A%A2%3C/text%3E%3C/svg%3E">
+</head>
+<body class="kind-codefile" data-root="../../../" data-page="code/lecture/extras/MathlibTaste.lean.html">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <button class="icon-btn menu-btn" type="button" aria-label="Open the course path" aria-expanded="false">☰</button>
+  <a class="brand" href="../../../index.html"><span class="logo" aria-hidden="true">⊢</span><span class="brand-text">Formal Proof <em>in the Age of AI</em></span></a>
+  <nav class="top-links" aria-label="Main">
+    <a href="../../../journey.html">Journey</a><a href="../../../concepts.html">Concepts</a><a href="../../../papers/index.html">Papers</a><a href="../../../code/index.html">Code</a>
+  </nav>
+  <button class="search-btn" type="button" aria-label="Search the course"><span aria-hidden="true">⌕</span><span class="search-label">Search</span><kbd>/</kbd></button>
+  <button class="icon-btn speak-btn" type="button" aria-label="Speak aloud" aria-haspopup="menu" title="Speak aloud (or right-click the text)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+  <button class="icon-btn speech-settings-btn" type="button" aria-label="Voice settings" title="Voice settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme">◐</button>
+</header>
+<div class="layout">
+<aside class="sidebar" id="sidebar"><nav class="side-nav" aria-label="Course path"><div class="side-head">Your path</div><ol class="path"><li class="path-stage s-prerequisite"><details><summary><span class="stage-dot">1</span>Prerequisite</summary><ul><li><a class="nav-intro" href="../../../stages/prerequisite.html">Start here</a></li><li><a class="nav-lec" href="../../../lectures/b1.html" data-lecture="b1"><span class="nav-code">B1</span> When is a formula right?<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-lec" href="../../../lectures/b2.html" data-lecture="b2"><span class="nav-code">B2</span> Machines that check, machines that guess, numbers that round<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-practice" href="../../../practice/prereq.html">Practice</a></li><li><a class="nav-gate" href="../../../stages/prerequisite-checkpoint.html">Checkpoint</a></li></ul></details></li><li class="path-stage s-undergraduate"><details><summary><span class="stage-dot">2</span>Undergraduate</summary><ul><li><a class="nav-intro" href="../../../stages/undergraduate.html">Start here</a></li><li><a class="nav-lec" href="../../../lectures/u1.html" data-lecture="u1"><span class="nav-code">U1</span> Programs you can trust<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-lec" href="../../../lectures/u2.html" data-lecture="u2"><span class="nav-code">U2</span> Propositions are types, proofs are programs<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-lec" href="../../../lectures/u3.html" data-lecture="u3"><span class="nav-code">U3</span> Before you read<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-practice" href="../../../practice/leanintro.html">Practice</a></li><li><a class="nav-gate" href="../../../stages/undergraduate-checkpoint.html">Checkpoint</a></li></ul></details></li><li class="path-stage s-graduate"><details><summary><span class="stage-dot">3</span>Graduate</summary><ul><li><a class="nav-intro" href="../../../stages/graduate.html">Start here</a></li><li><a class="nav-lec" href="../../../lectures/g1.html" data-lecture="g1"><span class="nav-code">G1</span> Specifications as a lattice<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-lec" href="../../../lectures/g2.html" data-lecture="g2"><span class="nav-code">G2</span> Trust, search and finite precision<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-practice" href="../../../practice/graduate.html">Practice</a></li><li><a class="nav-gate" href="../../../stages/graduate-checkpoint.html">Checkpoint</a></li></ul></details></li><li class="path-stage s-papers"><details><summary><span class="stage-dot">★</span>The papers</summary><ul><li><a class="nav-intro" href="../../../papers/index.html">Before you read</a></li><li><a class="nav-lec" href="../../../papers/p1.html"><span class="nav-code">P1</span> Safe Autoformalization</a></li><li><a class="nav-lec" href="../../../papers/p2.html"><span class="nav-code">P2</span> Verified Proof Refactoring</a></li><li><a class="nav-lec" href="../../../papers/p3.html"><span class="nav-code">P3</span> AI-Assisted Scientific Computing</a></li><li><a class="nav-finale" href="../../../finale.html">Finale: three papers, one idea</a></li></ul></details></li></ol><div class="side-head">Your threads</div><ul class="meters"><li class="meter t-formula" data-thread="formula"><a href="../../../journey.html#thread-formula"><span class="meter-label">① When is a formula right?</span><span class="meter-bar"><span class="meter-fill"></span></span><span class="meter-count"></span><span class="meter-aha" title="Aha reached">★</span></a></li><li class="meter t-trust" data-thread="trust"><a href="../../../journey.html#thread-trust"><span class="meter-label">② Who checks the checker?</span><span class="meter-bar"><span class="meter-fill"></span></span><span class="meter-count"></span><span class="meter-aha" title="Aha reached">★</span></a></li><li class="meter t-numbers" data-thread="numbers"><a href="../../../journey.html#thread-numbers"><span class="meter-label">③ Numbers that round</span><span class="meter-bar"><span class="meter-fill"></span></span><span class="meter-count"></span><span class="meter-aha" title="Aha reached">★</span></a></li><li class="meter t-guess" data-thread="guess"><a href="../../../journey.html#thread-guess"><span class="meter-label">④ Machines that guess</span><span class="meter-bar"><span class="meter-fill"></span></span><span class="meter-count"></span><span class="meter-aha" title="Aha reached">★</span></a></li></ul><div class="side-links"><a href="../../../journey.html">The journey map</a><a href="../../../concepts.html">Concept index</a><a href="../../index.html">Code library</a><a href="../../../instructors.html">For instructors</a></div></nav></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="main">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../../../index.html">Home</a> <span>›</span> <a href="../../index.html">Code</a> <span>›</span> <span>MathlibTaste.lean</span></nav>
+<div class="content-wrap">
+<article class="content" data-readable>
+<header class="page-head code-head"><p class="eyebrow">lecture/extras/</p><h1><code>MathlibTaste.lean</code></h1><p class="code-meta">26 lines · lean · used in <a class="lec-link s-undergraduate" href="../../../lectures/u2.html">U2</a></p><div class="code-actions"><button class="btn small" type="button" data-copy>Copy</button><a class="btn small" href="../../raw/lecture/extras/MathlibTaste.lean" download>Download</a></div></header><pre class="code numbered" data-lang="lean"><code class="language-lean">/-
+  A taste of Mathlib (shown on the last slides of Lecture 2)
+  ==========================================================
+  This file is NOT part of the `lean-intro` project, because it needs Mathlib,
+  which is a multi-gigabyte download. To try it:
+
+      lake +leanprover-community/mathlib4:lean-toolchain new mathdemo math
+      cd mathdemo
+      lake exe cache get        # download pre-built Mathlib
+      # copy this file into the project, open it in VS Code
+
+  Or paste it into the online editor at https://live.lean-lang.org/
+-/
+import Mathlib
+
+-- `ring` proves identities in commutative rings
+example (a b : ℝ) : (a + b) ^ 2 = a ^ 2 + 2 * a * b + b ^ 2 := by ring
+
+-- `positivity` proves goals of the form `0 &lt; e` / `0 ≤ e`
+example (x : ℝ) (hx : 0 &lt; x) : 0 &lt; x ^ 2 + x := by positivity
+
+-- Euclid: there are infinitely many primes (already in the library)
+example (n : ℕ) : ∃ p, n ≤ p ∧ Nat.Prime p := Nat.exists_infinite_primes n
+
+-- `linarith` does linear arithmetic over ordered fields
+example (x y : ℝ) (h₁ : x &lt; y) (h₂ : y &lt; 3) : x &lt; 3 := by linarith</code></pre>
+
+</article>
+
+</div>
+<footer class="site-footer"><p>Formal Proof in the Age of AI · built from the course sources by <code>web/build.py</code>. Lecture material © its authors; papers © their authors (arXiv preprints).</p></footer>
+</main>
+</div>
+<div class="search-overlay" id="search" hidden>
+  <div class="search-box" role="dialog" aria-modal="true" aria-label="Search">
+    <input type="search" id="search-input" placeholder="Search notes, guides, papers, code titles…" autocomplete="off">
+    <ol id="search-results"></ol>
+    <p class="search-hint"><kbd>↑</kbd><kbd>↓</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close</p>
+  </div>
+</div>
+<script src="../../../assets/course.js"></script>
+<script src="../../../assets/site.js" defer></script>
+<script src="../../../assets/speak-lexicon.js" defer></script>
+<script src="../../../assets/speak.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lean 4 Lecture 2</title>
+<link rel="stylesheet" href="deck.css">
+</head>
+<body data-title="Lean 4 · Lecture 2 · Proving in Lean">
+<div id="stage">
+
+<!-- ============================================================ -->
+<section class="slide title-slide" data-min="0">
+  <div class="kicker">Introduction to Lean 4 · Lecture 2 of 2</div>
+  <h1>Propositions are types,<br>proofs are programs</h1>
+  <div class="sub">Curry–Howard, term-mode and tactic-mode proofs,<br>induction, and where to go next</div>
+  <p class="muted small">Companion code: <code>lean-intro/LeanIntro/Lecture2.lean</code> · every example on these slides is in that file</p>
+</section>
+
+<section class="slide" data-min="1">
+  <h2>Recap of Lecture 1</h2>
+  <div class="cols">
+    <ul class="small">
+      <li>Lean is a pure, total, functional language: <code>def</code>, pattern matching, structural recursion.</li>
+      <li><code>structure</code> and <code>inductive</code> define new types. <code>MyNat</code> has constructors <code>zero</code> and <code>succ</code>.</li>
+      <li>Every expression has a type, and types themselves have types:
+        <code>Nat : Type</code>, <code>Prop : Type</code>.</li>
+    </ul>
+    <div class="box ok"><b>Today's question</b>
+      We have tested <code>two + two</code>. How do we show that <code>a + b = b + a</code> for <b>all</b> <code>a b : MyNat</code>?<br><br>
+      The answer: write a <em>program</em> whose <em>type</em> is that statement.</div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="3">
+  <h1>Part I<br>Propositions as types</h1>
+</section>
+
+<section class="slide" data-min="3">
+  <h2>The Curry–Howard correspondence</h2>
+  <div class="cols wide-right">
+    <div>
+      <ul class="small">
+        <li>A <b>proposition</b> <code>P : Prop</code> is a type.</li>
+        <li>A <b>proof</b> of <code>P</code> is a term <code>h : P</code>.</li>
+        <li><b>Checking a proof</b> means <b>type-checking</b> a term.</li>
+        <li>So Lean's kernel only needs to be a type checker.</li>
+      </ul>
+      <div class="box info small"><b>Proof irrelevance</b>Any two proofs of the same <code>P : Prop</code> are considered equal. What matters is <em>that</em> it's proved, not how.</div>
+    </div>
+    <table class="grid">
+      <tr><th>Logic</th><th>Type theory / programming</th></tr>
+      <tr><td><code>P → Q</code> (implies)</td><td>function from proofs of P to proofs of Q</td></tr>
+      <tr><td><code>P ∧ Q</code> (and)</td><td>pair <code>⟨hp, hq⟩</code></td></tr>
+      <tr><td><code>P ∨ Q</code> (or)</td><td>tagged union: <code>Or.inl hp</code> or <code>Or.inr hq</code></td></tr>
+      <tr><td><code>True</code> / <code>False</code></td><td>type with one value / with no values</td></tr>
+      <tr><td><code>¬P</code></td><td>function <code>P → False</code></td></tr>
+      <tr><td><code>∀ x : α, P x</code></td><td>dependent function: takes <code>x</code>, returns a proof of <code>P x</code></td></tr>
+      <tr><td><code>∃ x : α, P x</code></td><td>dependent pair <code>⟨witness, proof⟩</code></td></tr>
+      <tr><td><code>a = b</code></td><td>type whose only constructor is <code>rfl : a = a</code></td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="slide" data-min="7">
+  <h2>Your first theorem</h2>
+  <div class="cols">
+    <div>
+      <pre class="lean sm">
+#check 2 + 2 = 4          -- 2 + 2 = 4 : Prop
+#check (rfl : 2 + 2 = 4)  -- a proof of it
+
+theorem two_plus_two : 2 + 2 = 4 := rfl
+
+#check two_plus_two       -- two_plus_two : 2 + 2 = 4
+
+example : 2 + 2 = 4 := by decide
+</pre>
+      <ul class="small">
+        <li><code>theorem name : statement := proof</code> has the same shape as <code>def name : type := value</code>.</li>
+        <li><code>example</code> is a theorem with no name.</li>
+        <li><code>rfl</code> works because both sides <em>compute</em> to the same value.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box warn small"><b><code>sorry</code></b>
+        <pre class="lean xs" style="margin:6px 0">
+theorem later : 1000 * 1000 = 1000000 := sorry
+</pre>
+        <code>sorry</code> fills any gap. Lean warns you, and the theorem is marked as unproved. Use it to sketch a proof top-down, but never hand one in.</div>
+      <div class="box info small"><b>A false statement has no proof</b>
+        Try <code>theorem bad : 2 + 2 = 5 := rfl</code>. Lean rejects it with a type error.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="10">
+  <h2>Term-mode proofs: logic as programming</h2>
+  <div class="cols wide-left">
+    <pre class="lean sm">
+variable (p q r : Prop)
+
+theorem id_proof : p → p :=
+  fun hp => hp
+
+theorem modus_ponens : p → (p → q) → q :=
+  fun hp hpq => hpq hp
+
+theorem imp_trans : (p → q) → (q → r) → p → r :=
+  fun hpq hqr hp => hqr (hpq hp)
+
+theorem and_swap : p ∧ q → q ∧ p :=
+  fun ⟨hp, hq⟩ => ⟨hq, hp⟩
+
+theorem or_swap : p ∨ q → q ∨ p :=
+  fun h =>
+    match h with
+    | Or.inl hp => Or.inr hp
+    | Or.inr hq => Or.inl hq
+</pre>
+    <div>
+      <ul class="small">
+        <li><code>variable</code> introduces arbitrary propositions <code>p q r</code>.</li>
+        <li>To prove an implication, write a <b>function</b>.</li>
+        <li>Modus ponens is just <b>function application</b>.</li>
+        <li>To prove <code>∧</code>, build a pair. To use one, take it apart.</li>
+        <li>To use <code>∨</code>, <b>match</b> on which side holds.</li>
+      </ul>
+      <pre class="lean xs">
+#check @And.intro
+-- ∀ {a b : Prop}, a → b → a ∧ b
+</pre>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="15">
+  <h1>Part II<br>Tactic mode</h1>
+</section>
+
+<section class="slide" data-min="15">
+  <h2>Tactics: building the proof step by step</h2>
+  <div class="cols">
+    <div>
+      <ul class="small">
+        <li>Term-mode proofs get hard to write once they're large.</li>
+        <li><code>by</code> switches to <b>tactic mode</b>. You give commands, and Lean builds the proof term for you.</li>
+        <li>The infoview shows the current <b>goal</b>: the hypotheses above the <code>⊢</code>, and what's left to prove below it.</li>
+        <li>Each tactic changes the goal. When no goals are left, the proof is done.</li>
+      </ul>
+      <div class="box info small"><b>Think of it as a game</b>The goal is the current position and each tactic is a move. The Natural Number Game is built on exactly this idea.</div>
+    </div>
+    <div>
+      <div class="goal"><span class="lbl">Goal (cursor right after <code>by</code>)</span>p q : Prop
+⊢ p ∧ q → q ∧ p</div>
+      <div class="goal"><span class="lbl">…after <code>intro h</code></span>p q : Prop
+h : p ∧ q
+⊢ q ∧ p</div>
+      <div class="goal"><span class="lbl">…after <code>constructor</code>: two goals</span>case left                 case right
+h : p ∧ q                 h : p ∧ q
+⊢ q                       ⊢ p</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="18">
+  <h2><code>intro</code>, <code>exact</code>, <code>apply</code></h2>
+  <div class="cols wide-left">
+    <div>
+      <pre class="lean sm">
+theorem imp_trans_tac (hpq : p → q) (hqr : q → r) :
+    p → r := by
+  intro hp       -- goal: r   (new hypothesis hp : p)
+  apply hqr      -- goal: q   (it suffices to prove q)
+  apply hpq      -- goal: p
+  exact hp       -- done
+</pre>
+      <table class="grid">
+        <tr><th>Tactic</th><th>Use when the goal is…</th></tr>
+        <tr><td><code>intro h</code></td><td><code>A → B</code> or <code>∀ x, …</code>: assume <code>A</code>, name it <code>h</code></td></tr>
+        <tr><td><code>exact e</code></td><td>exactly the type of <code>e</code></td></tr>
+        <tr><td><code>apply f</code></td><td><code>B</code>, and <code>f : A → B</code>: the new goal is <code>A</code></td></tr>
+      </table>
+    </div>
+    <div>
+      <div class="box ok small"><b>Working backwards</b>
+        <code>apply</code> reasons backwards from the goal ("to get <code>r</code>, it suffices to get <code>q</code>"). <code>exact</code> closes the goal with a term you already have.</div>
+      <div class="box info small"><b>Compare</b>The term-mode proof was <code>fun hp => hqr (hpq hp)</code>. The tactics build exactly that term.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="21">
+  <h2><code>constructor</code> and <code>cases</code></h2>
+  <div class="cols">
+    <div>
+      <pre class="lean sm">
+theorem and_swap_tac : p ∧ q → q ∧ p := by
+  intro h
+  cases h with
+  | intro hp hq =>
+    constructor
+    · exact hq
+    · exact hp
+</pre>
+      <ul class="small">
+        <li><code>constructor</code> applies the goal's constructor. For <code>∧</code> that gives one goal per side.</li>
+        <li><code>cases h</code> takes a hypothesis apart, with one case per constructor.</li>
+        <li><code>·</code> (typed <code>\cdot</code>) focuses on one goal.</li>
+      </ul>
+    </div>
+    <div>
+      <pre class="lean sm">
+theorem or_swap_tac : p ∨ q → q ∨ p := by
+  intro h
+  cases h with
+  | inl hp =>
+    apply Or.inr
+    exact hp
+  | inr hq =>
+    apply Or.inl
+    exact hq
+</pre>
+      <p class="small">An <code>∨</code> hypothesis has <b>two</b> constructors, so <code>cases</code> gives <b>two</b> subproofs, one for each way it could be true.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="24">
+  <h2>Negation and "if and only if"</h2>
+  <div class="cols">
+    <div>
+      <pre class="lean sm">
+-- ¬p is *defined* as p → False
+theorem not_not_intro' : p → ¬¬p := by
+  intro hp hnp
+  exact hnp hp
+
+theorem contrapositive (hpq : p → q) :
+    ¬q → ¬p := by
+  intro hnq hp
+  exact hnq (hpq hp)
+</pre>
+      <p class="small">Since <code>¬p</code> is a function type, <code>intro</code> works on it too. The goal then becomes <code>False</code>.</p>
+    </div>
+    <div>
+      <pre class="lean sm">
+theorem and_comm_iff : p ∧ q ↔ q ∧ p := by
+  constructor
+  · intro ⟨hp, hq⟩
+    exact ⟨hq, hp⟩
+  · intro ⟨hq, hp⟩
+    exact ⟨hp, hq⟩
+</pre>
+      <ul class="small">
+        <li><code>↔</code> is a pair of implications, so <code>constructor</code> splits it into both directions.</li>
+        <li><code>intro ⟨hp, hq⟩</code> introduces and takes apart in one step.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="27">
+  <h2>Quantifiers: <code>∀</code> and <code>∃</code></h2>
+  <div class="cols">
+    <div>
+      <pre class="lean sm">
+example : ∀ n : Nat, n + 0 = n := by
+  intro n
+  rfl
+
+example (f : Nat → Nat)
+    (h : ∀ x, f x = x + 1) : f 2 = 3 := by
+  simp [h]
+</pre>
+      <ul class="small">
+        <li>Prove <code>∀</code> with <code>intro</code>: "let <code>n</code> be arbitrary".</li>
+        <li>Use a <code>∀</code> hypothesis by applying it: <code>h 2 : f 2 = 2 + 1</code>.</li>
+      </ul>
+    </div>
+    <div>
+      <pre class="lean sm">
+example : ∃ n : Nat, n * n = 49 := ⟨7, rfl⟩
+
+example : ∃ n : Nat, n * n = 49 := by
+  refine ⟨7, ?_⟩   -- witness now, proof later
+  decide
+
+example (n : Nat) (h : n > 0) :
+    ∃ m, n = m + 1 :=
+  ⟨n - 1, by omega⟩
+</pre>
+      <p class="small">Prove <code>∃</code> by giving a <b>witness</b> together with a proof that it works.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="30">
+  <h2>Equality: <code>rfl</code> and <code>rw</code></h2>
+  <div class="cols">
+    <div>
+      <pre class="lean sm">
+example (a b c : Nat)
+    (h₁ : a = b) (h₂ : b = c) : a = c := by
+  rw [h₁, h₂]
+
+example (a b : Nat) (h : a = b) :
+    b + 1 = a + 1 := by
+  rw [h]
+
+example (a b : Nat) : a + b + 0 = b + a := by
+  rw [Nat.add_zero, Nat.add_comm]
+</pre>
+    </div>
+    <div>
+      <ul class="small">
+        <li><code>rfl</code> proves <code>a = a</code>, and anything where both sides compute to the same thing.</li>
+        <li><code>rw [h]</code> with <code>h : x = y</code> <b>replaces every <code>x</code> by <code>y</code></b> in the goal, then tries <code>rfl</code>.</li>
+        <li><code>rw [← h]</code> rewrites right-to-left. <code>rw [h] at h'</code> rewrites in a hypothesis.</li>
+        <li>Library lemmas such as <code>Nat.add_zero : n + 0 = n</code> and <code>Nat.add_comm</code> are rewrite rules too.</li>
+      </ul>
+      <div class="goal"><span class="lbl">Third example, step by step</span>⊢ a + b + 0 = b + a
+⊢ a + b = b + a    -- Nat.add_zero
+⊢ b + a = b + a    -- Nat.add_comm, rfl ✓</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="33">
+  <h2><code>simp</code>: the simplifier</h2>
+  <div class="cols">
+    <div>
+      <pre class="lean sm">
+example (xs : List Nat) :
+    (xs ++ []).length = xs.length := by simp
+
+example (xs ys : List Nat) :
+    (xs ++ ys).length = xs.length + ys.length := by
+  simp
+
+example (a b : Nat) (h : a = b) : a + 0 = b := by
+  simp [h]
+</pre>
+    </div>
+    <div>
+      <ul class="small">
+        <li><code>simp</code> rewrites with a large database of <code>@[simp]</code> lemmas until nothing more applies, and closes the goal if it becomes <code>True</code>.</li>
+        <li><code>simp [h, foo]</code> adds extra rewrite rules: hypotheses, lemmas, or definitions to unfold.</li>
+        <li><code>simp only [...]</code> uses <em>only</em> the listed rules. It's predictable and good for teaching.</li>
+        <li><code>simp?</code> tells you which lemmas it used.</li>
+      </ul>
+      <div class="box warn small"><b>Use <code>simp</code> to finish a goal</b>Avoid writing more tactics after a plain <code>simp</code> that leaves goals open. When the library changes, the goal it leaves behind can change too.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="36">
+  <h2>Decision procedures: <code>omega</code> and <code>decide</code></h2>
+  <div class="cols">
+    <div>
+      <h3><code>omega</code>: linear arithmetic over <code>Nat</code> and <code>Int</code></h3>
+      <pre class="lean sm">
+example (x y : Nat) (h : x < y) :
+    x + 1 ≤ y := by omega
+
+example (n : Nat) : 2 * n + 3 > n := by omega
+
+example (a b : Nat) (h₁ : a ≤ b) (h₂ : b ≤ a) :
+    a = b := by omega
+</pre>
+      <p class="small">It handles <code>+</code>, <code>-</code>, <code>*</code> by constants, <code>/</code> and <code>%</code> by constants, <code>≤ &lt; =</code>, and the connectives <code>∧ ∨ ¬ →</code>. It does <b>not</b> handle <code>x * y</code>.</p>
+    </div>
+    <div>
+      <h3><code>decide</code>: just compute the answer</h3>
+      <pre class="lean sm">
+example : 17 * 23 = 391 := by decide
+example : 10 < 2 ^ 4 := by decide
+example : ¬ (3 = 5) := by decide
+</pre>
+      <p class="small">This works for any <b>decidable</b> proposition about concrete values: Lean evaluates it to <code>true</code>. It can't handle variables like <code>∀ n : Nat</code>, because there are infinitely many cases.</p>
+      <div class="box info small"><b>Automation is still checked</b>Both tactics produce ordinary proof terms, and the kernel checks those as usual.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="39">
+  <h2>Case analysis on data</h2>
+  <div class="cols">
+    <div>
+      <pre class="lean sm">
+example (b : Bool) : (b || !b) = true := by
+  cases b &lt;;&gt; rfl
+
+example (n : Nat) : n = 0 ∨ n ≥ 1 := by
+  cases n with
+  | zero   => exact Or.inl rfl
+  | succ k =>
+    apply Or.inr
+    omega
+</pre>
+    </div>
+    <div>
+      <ul class="small">
+        <li><code>cases</code> works on <em>any</em> inductive type: <code>Bool</code> has 2 cases, <code>Nat</code> has <code>zero</code> and <code>succ</code>.</li>
+        <li><code>t₁ &lt;;&gt; t₂</code> runs <code>t₂</code> on <em>every</em> goal that <code>t₁</code> produces.</li>
+        <li>In the <code>succ k</code> case the goal is <code>k + 1 = 0 ∨ k + 1 ≥ 1</code>.</li>
+      </ul>
+      <div class="box ok small"><b>Next step</b>A plain case split does not give you a hypothesis about <code>k</code>. Induction does.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="41">
+  <h1>Part III<br>Induction and worked examples</h1>
+</section>
+
+<section class="slide" data-min="41">
+  <h2>Induction</h2>
+  <div class="cols">
+    <div>
+      <pre class="lean sm">
+def doubleRec : Nat → Nat
+  | 0     => 0
+  | n + 1 => doubleRec n + 2
+
+theorem doubleRec_eq (n : Nat) :
+    doubleRec n = 2 * n := by
+  induction n with
+  | zero => rfl
+  | succ k ih =>
+    -- goal: doubleRec (k + 1) = 2 * (k + 1)
+    simp only [doubleRec, ih]
+    -- goal: 2 * k + 2 = 2 * (k + 1)
+    omega
+</pre>
+    </div>
+    <div>
+      <ul class="small">
+        <li><code>induction n</code> splits the proof into:
+          <ul><li><b>base case</b>: prove it for <code>0</code></li>
+              <li><b>step</b>: assuming <code>ih</code> for <code>k</code>, prove it for <code>k + 1</code></li></ul></li>
+        <li>This is ordinary mathematical induction. In Lean it's the <b>recursor</b> of the inductive type, the proof version of structural recursion.</li>
+        <li>It works for every inductive type: lists, trees, <code>MyNat</code>, and so on.</li>
+      </ul>
+      <div class="box info small"><b>Recipe</b>Unfold the definition one step (<code>simp only [f]</code>), use <code>ih</code>, then tidy up (<code>omega</code>, <code>rw</code>, <code>simp</code>).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="44">
+  <h2>Worked example: <code>add_comm</code> for <code>MyNat</code> (1/2)</h2>
+  <div class="cols">
+    <div>
+      <p class="small">Recall <code>n + zero = n</code> and <code>n + succ m = succ (n + m)</code>. Both hold <b>by definition</b>:</p>
+      <pre class="lean sm">
+namespace MyNat
+
+theorem add_zero (n : MyNat) :
+    n + zero = n := rfl
+
+theorem add_succ (n m : MyNat) :
+    n + succ m = succ (n + m) := rfl
+
+theorem zero_add (n : MyNat) : zero + n = n := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [add_succ, ih]
+</pre>
+    </div>
+    <div>
+      <p class="small"><code>zero + n = n</code> does <b>not</b> hold by definition, because <code>add</code> recurses on its <em>second</em> argument. So we need induction:</p>
+      <div class="goal"><span class="lbl">succ case: start</span>ih : zero + n = n
+⊢ zero + succ n = succ n</div>
+      <div class="goal"><span class="lbl">after rw [add_succ]</span>⊢ succ (zero + n) = succ n</div>
+      <div class="goal"><span class="lbl">after rw [ih]</span>⊢ succ n = succ n      -- closed by rfl</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="47">
+  <h2>Worked example: <code>add_comm</code> for <code>MyNat</code> (2/2)</h2>
+  <div class="cols">
+    <div>
+      <pre class="lean sm">
+theorem succ_add (m n : MyNat) :
+    succ m + n = succ (m + n) := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [add_succ, ih, add_succ]
+
+theorem add_comm (m n : MyNat) :
+    m + n = n + m := by
+  induction n with
+  | zero =>
+    rw [add_zero, zero_add]
+  | succ n ih =>
+    rw [add_succ, ih, succ_add]
+
+end MyNat
+</pre>
+    </div>
+    <div>
+      <div class="goal"><span class="lbl">add_comm, succ case</span>ih : m + n = n + m
+⊢ m + succ n = succ n + m</div>
+      <div class="goal"><span class="lbl">rw [add_succ]</span>⊢ succ (m + n) = succ n + m</div>
+      <div class="goal"><span class="lbl">rw [ih]</span>⊢ succ (n + m) = succ n + m</div>
+      <div class="goal"><span class="lbl">rw [succ_add]</span>⊢ succ (n + m) = succ (n + m)   -- rfl ✓</div>
+      <div class="box ok small"><b>The pattern</b>Big theorems are built from small lemmas. Here, <code>add_comm</code> needs <code>zero_add</code> and <code>succ_add</code>. This is how all of Mathlib is built.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="50">
+  <h2>The same theorem for Lean's own <code>Nat</code></h2>
+  <div class="cols wide-left">
+    <div>
+      <pre class="lean sm">
+theorem my_add_comm (m n : Nat) : m + n = n + m := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    -- goal: m + (n + 1) = n + 1 + m
+    rw [← Nat.add_assoc, ih, Nat.add_right_comm n 1 m]
+
+-- ...or just use the library / a decision procedure:
+example (m n : Nat) : m + n = n + m := Nat.add_comm m n
+example (m n : Nat) : m + n = n + m := by omega
+</pre>
+    </div>
+    <div>
+      <ul class="small">
+        <li>Lean shows the successor case of <code>Nat</code> as <code>n + 1</code>.</li>
+        <li>Lemma names follow a convention: <code>Nat.add_assoc</code>, <code>Nat.add_right_comm</code>, … so you can often guess them.</li>
+        <li>To find a lemma: <code>exact?</code> searches the library for one that closes the goal, and <a href="https://loogle.lean-lang.org/">Loogle</a> searches by pattern.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="52">
+  <h2>Worked example: reversing lists</h2>
+  <div class="cols wide-left">
+    <pre class="lean xs">
+theorem myReverse_append {α : Type} (xs ys : List α) :
+    myReverse (xs ++ ys) = myReverse ys ++ myReverse xs := by
+  induction xs with
+  | nil => simp [myReverse]
+  | cons x xs ih => simp [myReverse, ih, List.append_assoc]
+
+theorem myReverse_myReverse {α : Type} (xs : List α) :
+    myReverse (myReverse xs) = xs := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp [myReverse, myReverse_append, ih]
+
+theorem myLength_append {α : Type} (xs ys : List α) :
+    myLength (xs ++ ys) = myLength xs + myLength ys := by
+  induction xs with
+  | nil => simp [myLength]
+  | cons x xs ih =>
+    simp only [List.cons_append, myLength, ih]
+    omega
+
+-- The standard library already knows these:
+example (xs : List Nat) : xs.reverse.reverse = xs := by simp
+</pre>
+    <div>
+      <ul class="small">
+        <li>Induction on a list has the cases <code>nil</code> and <code>cons x xs</code>, with <code>ih</code> for <code>xs</code>.</li>
+        <li>Proving <code>reverse (reverse xs) = xs</code> directly gets stuck. The <b>key lemma</b> is how <code>reverse</code> interacts with <code>++</code>.</li>
+        <li>Finding the right auxiliary lemma is the creative part of a proof, and it's the same skill as on paper.</li>
+      </ul>
+      <div class="goal"><span class="lbl">myReverse_myReverse, cons case</span>⊢ myReverse (myReverse xs ++ [x]) = x :: xs
+⊢ [x] ++ myReverse (myReverse xs) = x :: xs
+⊢ x :: xs = x :: xs       ✓</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide" data-min="55">
+  <h2>Tactic cheat sheet</h2>
+  <table class="grid">
+    <tr><th>Goal / hypothesis looks like…</th><th>To prove it (goal)</th><th>To use it (hypothesis <code>h</code>)</th></tr>
+    <tr><td><code>A → B</code>, <code>∀ x, P x</code></td><td><code>intro h</code></td><td><code>apply h</code>, <code>exact h a</code>, <code>specialize h a</code></td></tr>
+    <tr><td><code>A ∧ B</code>, <code>A ↔ B</code></td><td><code>constructor</code></td><td><code>cases h with | intro a b</code>, <code>h.1</code>, <code>h.2</code></td></tr>
+    <tr><td><code>A ∨ B</code></td><td><code>apply Or.inl</code> / <code>apply Or.inr</code></td><td><code>cases h with | inl a | inr b</code></td></tr>
+    <tr><td><code>∃ x, P x</code></td><td><code>refine ⟨w, ?_⟩</code>, <code>exact ⟨w, proof⟩</code></td><td><code>cases h with | intro x hx</code></td></tr>
+    <tr><td><code>¬A</code></td><td><code>intro h</code> (goal becomes <code>False</code>)</td><td><code>exact absurd a h</code>, <code>exact h a</code></td></tr>
+    <tr><td><code>a = b</code></td><td><code>rfl</code>, <code>rw [...]</code>, <code>simp</code></td><td><code>rw [h]</code>, <code>rw [← h]</code>, <code>simp [h]</code></td></tr>
+    <tr><td>inductive data <code>n</code>, <code>xs</code>, <code>t</code></td><td colspan="2"><code>cases n</code> (case split), <code>induction n with …</code> (case split + hypothesis)</td></tr>
+    <tr><td>arithmetic / concrete facts</td><td colspan="2"><code>omega</code> (linear Nat/Int), <code>decide</code> (closed, decidable), <code>simp</code></td></tr>
+    <tr><td>stuck?</td><td colspan="2"><code>exact?</code>, <code>simp?</code>, hover for types, and <code>sorry</code> to move on and come back later</td></tr>
+  </table>
+</section>
+
+<section class="slide" data-min="57">
+  <h2>A taste of Mathlib</h2>
+  <div class="cols wide-left">
+    <pre class="lean sm">
+import Mathlib
+
+example (a b : ℝ) :
+    (a + b) ^ 2 = a ^ 2 + 2 * a * b + b ^ 2 := by ring
+
+example (x : ℝ) (hx : 0 < x) : 0 < x ^ 2 + x := by
+  positivity
+
+example (n : ℕ) : ∃ p, n ≤ p ∧ Nat.Prime p :=
+  Nat.exists_infinite_primes n
+
+example (x y : ℝ) (h₁ : x < y) (h₂ : y < 3) :
+    x < 3 := by linarith
+</pre>
+    <div>
+      <ul class="small">
+        <li>Mathlib provides real numbers, algebra, analysis, topology, number theory and much more.</li>
+        <li>Domain-specific tactics such as <code>ring</code>, <code>linarith</code>, <code>positivity</code> and <code>norm_num</code> automate routine steps.</li>
+        <li>This code is in <code>extras/MathlibTaste.lean</code>. It needs a Mathlib project, see Lecture 1.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="58">
+  <h2>Where to go next</h2>
+  <div class="cols">
+    <div>
+      <ul class="small">
+        <li><b>Natural Number Game</b>: the best first step, in the browser. Builds <code>ℕ</code> from scratch, like our <code>MyNat</code>.<br><a href="https://adam.math.hhu.de/#/g/leanprover-community/nng4">adam.math.hhu.de/#/g/leanprover-community/nng4</a></li>
+        <li><b>Theorem Proving in Lean 4</b>: the type theory and logic in depth.<br><a href="https://lean-lang.org/theorem_proving_in_lean4/">lean-lang.org/theorem_proving_in_lean4</a></li>
+        <li><b>Functional Programming in Lean</b>: Lean as a programming language: monads, IO, type classes.<br><a href="https://lean-lang.org/functional_programming_in_lean/">lean-lang.org/functional_programming_in_lean</a></li>
+      </ul>
+    </div>
+    <div>
+      <ul class="small">
+        <li><b>Mathematics in Lean</b>: undergraduate maths with Mathlib.<br><a href="https://leanprover-community.github.io/mathematics_in_lean/">leanprover-community.github.io/mathematics_in_lean</a></li>
+        <li><b>Lean Zulip</b>: the community chat. Ask in <em>#new members</em> and people will help.<br><a href="https://leanprover.zulipchat.com/">leanprover.zulipchat.com</a></li>
+        <li><b>Mathlib docs</b> and <b>Loogle</b> for finding lemmas.<br><a href="https://leanprover-community.github.io/mathlib4_docs/">leanprover-community.github.io/mathlib4_docs</a></li>
+      </ul>
+      <div class="box ok small"><b>Exercises</b>Parts B–D of <code>exercises.md</code> (logic, automation, induction). The Lean version is <code>LeanIntro/Exercises.lean</code>: you're done when no <code>sorry</code> warnings are left.</div>
+    </div>
+  </div>
+</section>
+
+</div>
+<script src="deck.js"></script>
+</body>
+</html>

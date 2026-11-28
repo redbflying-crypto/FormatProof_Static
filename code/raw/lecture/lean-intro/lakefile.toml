@@ -1,0 +1,8 @@
+name = "lean-intro"
+version = "0.1.0"
+defaultTargets = ["LeanIntro"]
+
+# Core Lean only — no Mathlib dependency, so `lake build` takes seconds.
+# (The optional Mathlib taster lives in ../extras/MathlibTaste.lean.)
+[[lean_lib]]
+name = "LeanIntro"

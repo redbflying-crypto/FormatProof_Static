@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When Is a Formula Right?</title>
+<link rel="stylesheet" href="deck.css">
+</head>
+<body data-title="Lecture 1 of 2 · When is a formula right? Logic and order for specifications">
+<div id="stage">
+
+<!-- ============================================================ -->
+<section class="slide title-slide" data-min="0">
+  <div class="kicker">Before you read the papers · Lecture 1 of 2 · 60 minutes</div>
+  <h1>When is a formula right?</h1>
+  <div class="sub">Logic and order for specifications, for beginners</div>
+  <p class="muted small">Notes: <code>beginner/lecture1-notes.md</code> · Code: <code>prereq-lean/Prereq/Warmup.lean</code>, <code>Logic.lean</code>, <code>Order.lean</code> · Exercises: <code>exercises.md</code> A1–A7, B1–B6</p>
+</section>
+
+<section class="slide" data-min="1">
+  <h2>A story: one sentence, four meanings</h2>
+  <div class="cols">
+    <div>
+      <p class="big">"All requests to the payment service must be <b>authenticated</b>."</p>
+      <p class="small">Ask an AI to turn this into a precise rule, and you may get:</p>
+      <ol class="small">
+        <li>mutual TLS <b>and</b> a signed token (JWT)</li>
+        <li>mutual TLS <b>and</b> an approved IP address</li>
+        <li>mutual TLS only</li>
+        <li><b>any</b> valid credential</li>
+      </ol>
+    </div>
+    <div>
+      <div class="box warn"><b>Which one is right?</b>They are not the same rule. Some are stricter than others. Choosing the wrong one can let attackers in, or lock customers out.</div>
+      <div class="box info small"><b>This is Paper 1's problem</b>Acar &amp; Goldweber, <em>Safe Autoformalization</em> (AWS). Today you learn the ideas you need to read it.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="3">
+  <h2>The two lectures</h2>
+  <div class="cols">
+    <div class="box info"><b>Lecture 1 (today): statements</b>
+      A. Formulas are filters on situations<br>
+      B. Stronger and weaker; sufficient and necessary<br>
+      C. Putting many candidates in order<br>
+      D. When a "correct" statement is wrong</div>
+    <div class="box ok"><b>Lecture 2: checkers, guessers, numbers</b>
+      A. What a proof assistant checks<br>
+      B. Solvers, AI models and agents<br>
+      C. Why computer arithmetic is approximate<br>
+      Reading guide for all three papers</div>
+  </div>
+  <p class="small muted">You only need: basic logic (and, or, not, if-then), sets, and a little programming. Lean code is shown, but you won't have to write it today.</p>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="4">
+  <h1>Part A<br>Formulas are filters</h1>
+</section>
+
+<section class="slide" data-min="4">
+  <h2>A formula sorts situations into pass / fail</h2>
+  <div class="cols wide-right">
+    <ul class="small">
+      <li>A <b>situation</b> lists the facts of the world. Here: three yes/no facts about one request.</li>
+      <li>A <b>formula</b> is a test. Each situation <b style="color:var(--ok)">passes</b> or fails.</li>
+      <li>The passing situations are the formula's <b>models</b>.</li>
+    </ul>
+    <table class="grid small">
+      <tr><th>mTLS</th><th>JWT</th><th>IP ok</th><th class="c">mTLS ∧ JWT</th><th class="c">mTLS</th></tr>
+      <tr><td>no</td><td>no</td><td>no</td><td class="c">✗</td><td class="c">✗</td></tr>
+      <tr><td>no</td><td>no</td><td>yes</td><td class="c">✗</td><td class="c">✗</td></tr>
+      <tr><td>no</td><td>yes</td><td>no</td><td class="c">✗</td><td class="c">✗</td></tr>
+      <tr><td>no</td><td>yes</td><td>yes</td><td class="c">✗</td><td class="c">✗</td></tr>
+      <tr><td>yes</td><td>no</td><td>no</td><td class="c">✗</td><td class="c">✓</td></tr>
+      <tr><td>yes</td><td>no</td><td>yes</td><td class="c">✗</td><td class="c">✓</td></tr>
+      <tr><td>yes</td><td>yes</td><td>no</td><td class="c">✓</td><td class="c">✓</td></tr>
+      <tr><td>yes</td><td>yes</td><td>yes</td><td class="c">✓</td><td class="c">✓</td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="slide" data-min="8">
+  <h2>Three words: satisfiable, unsatisfiable, valid</h2>
+  <table class="grid">
+    <tr><th>Word</th><th>Meaning</th><th>Everyday example</th></tr>
+    <tr><td><b>satisfiable</b></td><td>at least one situation passes</td><td>"it is raining and it is Tuesday"</td></tr>
+    <tr><td><b>unsatisfiable</b></td><td>no situation passes</td><td>"it is raining and it is not raining"</td></tr>
+    <tr><td><b>valid</b></td><td>every situation passes</td><td>"it is raining or it is not raining"</td></tr>
+  </table>
+  <br>
+  <div class="box info small"><b>One useful link</b>A formula is <b>valid</b> exactly when its negation is <b>unsatisfiable</b>. Computer tools use this all the time: to show something is always true, they show its opposite is impossible.</div>
+</section>
+
+<section class="slide" data-min="10">
+  <h2>Try it in Lean <span class="tag">demo</span></h2>
+  <div class="cols wide-left">
+    <pre class="lean xs">
+abbrev Situation := Bool × Bool × Bool   -- (mTLS, JWT, IP ok)
+abbrev Formula := Situation → Bool
+
+def tls     : Formula := fun (m, _, _) => m
+def tls_jwt : Formula := fun (m, j, _) => m &amp;&amp; j
+
+def models (f : Formula) : List Situation := situations.filter f
+#eval models tls_jwt   -- [(true, true, false), (true, true, true)]
+#eval (models tls).length       -- 4
+
+def satisfiable (f : Formula) : Bool := situations.any f
+def valid (f : Formula) : Bool := situations.all f
+#eval satisfiable (fun (m, _, _) => m &amp;&amp; !m)       -- false
+#eval valid (fun (m, _, _) => m || !m)             -- true
+</pre>
+    <div class="box ok small"><b>What to notice</b>
+      A formula really is just a <em>function</em> that returns true or false.<br><br>
+      With only 8 situations, a computer can simply try them all.<br><br>
+      <span class="muted">File: <code>Prereq/Warmup.lean</code></span></div>
+  </div>
+</section>
+
+<section class="slide quiz" data-min="12">
+  <h2>Quick check 1</h2>
+  <ol>
+    <li>How many of the 8 situations pass "mTLS <b>or</b> JWT <b>or</b> IP ok"?</li>
+    <li>Is "mTLS and not mTLS" satisfiable?</li>
+    <li>Give a valid formula using only JWT.</li>
+  </ol>
+  <p class="small muted">Talk to your neighbour for one minute.</p>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="14">
+  <h1>Part B<br>Stronger and weaker</h1>
+</section>
+
+<section class="slide" data-min="14">
+  <h2>"u entails v": every pass of u is a pass of v</h2>
+  <div class="cols">
+    <svg viewBox="0 0 520 360" width="520" height="360" role="img" aria-label="Nested sets: the models of mTLS and JWT sit inside the models of mTLS">
+      <rect x="10" y="10" width="500" height="340" rx="16" fill="none" stroke="var(--rule)" stroke-width="2"/>
+      <text x="26" y="40" font-size="17">all 8 situations</text>
+      <ellipse class="set" cx="270" cy="200" rx="210" ry="125"/>
+      <text x="120" y="135" font-size="20">mTLS  (4 pass)</text>
+      <ellipse class="set2" cx="310" cy="225" rx="110" ry="65"/>
+      <text x="310" y="232" font-size="20" text-anchor="middle">mTLS ∧ JWT (2)</text>
+    </svg>
+    <div>
+      <p>We write <code>u ⊨ v</code> ("<b>u entails v</b>").</p>
+      <ul class="small">
+        <li>Here: <code>mTLS ∧ JWT ⊨ mTLS</code>. The small set sits inside the big one.</li>
+        <li>For yes/no formulas it means: "if u is true then v is true", in <em>every</em> situation.</li>
+        <li>Not the other way: a request with mTLS but no JWT passes <code>mTLS</code> and fails <code>mTLS ∧ JWT</code>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="18">
+  <h2>Stronger = fewer passes = says more</h2>
+  <div class="cols">
+    <div>
+      <ul class="small">
+        <li>If <code>u ⊨ v</code>, we call <code>u</code> <b>stronger</b> and <code>v</code> <b>weaker</b>.</li>
+        <li>A stronger rule is <em>stricter</em>: fewer situations pass.</li>
+        <li><b>False</b> (⊥): nothing passes. The strongest of all.</li>
+        <li><b>True</b> (⊤): everything passes. The weakest of all.</li>
+        <li>"and" makes stronger, "or" makes weaker:<br><code>p ∧ q ⊨ p ⊨ p ∨ q</code></li>
+      </ul>
+    </div>
+    <div>
+      <table class="grid small">
+        <tr><th>Formula</th><th class="c">passes</th></tr>
+        <tr><td>False</td><td class="c">0</td></tr>
+        <tr><td>mTLS ∧ JWT</td><td class="c">2</td></tr>
+        <tr><td>mTLS</td><td class="c">4</td></tr>
+        <tr><td>mTLS ∨ JWT ∨ IP ok</td><td class="c">7</td></tr>
+        <tr><td>True</td><td class="c">8</td></tr>
+      </table>
+      <p class="small muted">Stronger at the top, weaker at the bottom.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="21">
+  <h2>How a computer checks entailment: hunt for a counterexample</h2>
+  <div class="cols wide-left">
+    <div>
+      <p class="small">A <b>counterexample</b> to <code>u ⊨ v</code> is a situation that passes <code>u</code> but fails <code>v</code>.</p>
+      <pre class="lean sm">
+def counterexamples (u v : Formula) : List Situation :=
+  situations.filter fun x => u x &amp;&amp; !v x
+
+#eval counterexamples tls_jwt tls   -- []
+#eval counterexamples tls tls_jwt
+-- [(true, false, false), (true, false, true)]
+</pre>
+    </div>
+    <div class="box info small"><b>The rule</b>
+      <code>u ⊨ v</code> holds exactly when <code>u ∧ ¬v</code> is <b>unsatisfiable</b>: no counterexample exists.<br><br>
+      With millions of situations we can't try them all. Special programs called <b>SAT/SMT solvers</b> do the hunting cleverly (Lecture 2).</div>
+  </div>
+</section>
+
+<section class="slide" data-min="24">
+  <h2>Sufficient and necessary</h2>
+  <table class="grid">
+    <tr><th></th><th>Meaning</th><th>Example for "n is even"</th><th>Example for "you may board the flight"</th></tr>
+    <tr><td><b>c is sufficient</b></td><td><code>c ⊨ s</code>: c is enough</td><td>"n is divisible by 4"</td><td>"valid ticket, passport and passed security"</td></tr>
+    <tr><td><b>c is necessary</b></td><td><code>s ⊨ c</code>: s needs c</td><td>"n is a whole number"</td><td>"you have a ticket"</td></tr>
+  </table>
+  <br>
+  <p class="small">Divisible by 4 is <em>enough</em> for even, but not needed (6 is even). Having a ticket is <em>needed</em> to board, but not enough.</p>
+  <pre class="lean sm">
+def Sufficient (c s : Prop) : Prop := c → s
+def Necessary  (c s : Prop) : Prop := s → c
+example (n : Nat) : Sufficient (n % 4 = 0) (n % 2 = 0) := by
+  intro h
+  omega
+</pre>
+</section>
+
+<section class="slide" data-min="27">
+  <h2>Why the direction matters</h2>
+  <div class="cols">
+    <div class="box warn"><b>A rule you enforce must be sufficient</b>
+      A payment service <em>checks</em> every request against its rule.<br><br>
+      If the rule is <b>too weak</b> (not sufficient), bad requests get through. That's a <b>security hole</b>.</div>
+    <div class="box ok"><b>A fact you rely on must be necessary</b>
+      A customer <em>assumes</em> things about the service without checking.<br><br>
+      If the assumption is <b>too strong</b> (not necessary), they rely on something nobody promised.</div>
+  </div>
+  <div class="box info small"><b>Paper 1's idea of "safe"</b>The formula doesn't have to mean <em>exactly</em> the English sentence. It must be right <b>in the direction its job needs</b>.</div>
+</section>
+
+<section class="slide quiz" data-min="30">
+  <h2>Quick check 2</h2>
+  <ol>
+    <li>Which is stronger: "x &gt; 10" or "x &gt; 5"?</li>
+    <li>Is "x &gt; 10" sufficient or necessary for "x &gt; 5"?</li>
+    <li>A firewall rule will be <em>enforced</em>. Should it be sufficient or necessary for "the system is safe"?</li>
+  </ol>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="32">
+  <h1>Part C<br>Putting many candidates in order</h1>
+</section>
+
+<section class="slide" data-min="32">
+  <h2>Step 1: group the AI's guesses</h2>
+  <div class="cols">
+    <ul class="small">
+      <li>Ask an AI the same question 10 times. It may write 10 different-looking formulas.</li>
+      <li>Some say the same thing in different words. Group formulas that entail <em>each other</em>: they're <b>equivalent</b>.</li>
+      <li>Each group is one <b>candidate</b>.</li>
+    </ul>
+    <div class="box info small"><b>Example from Paper 1</b>"All methods in an API Gateway stage have logging enabled": 10 guesses, 4 groups, of sizes 3, 1, 2 and 4.<br><br>
+      The usual trick is to pick the <b>biggest group</b> (majority vote). We'll see why that can be dangerous.</div>
+  </div>
+</section>
+
+<section class="slide" data-min="35">
+  <h2>Step 2: draw the order</h2>
+  <div class="cols">
+    <svg viewBox="0 0 520 380" width="520" height="380" role="img" aria-label="Diagram of four candidates ordered by strength">
+      <line class="edge" x1="130" y1="84" x2="260" y2="176"/>
+      <line class="edge" x1="390" y1="84" x2="260" y2="176"/>
+      <line class="edge" x1="260" y1="220" x2="260" y2="300"/>
+      <rect class="node" x="50" y="40" width="160" height="44" rx="10"/><text x="130" y="69" text-anchor="middle" font-size="20">TLS_JWT</text>
+      <rect class="node" x="310" y="40" width="160" height="44" rx="10"/><text x="390" y="69" text-anchor="middle" font-size="20">TLS_IP</text>
+      <rect class="node" x="180" y="176" width="160" height="44" rx="10"/><text x="260" y="205" text-anchor="middle" font-size="20">TLS</text>
+      <rect class="node" x="180" y="300" width="160" height="44" rx="10"/><text x="260" y="329" text-anchor="middle" font-size="20">CRED</text>
+      <text x="505" y="30" text-anchor="end" font-size="15">stronger ↑</text>
+      <text x="505" y="372" text-anchor="end" font-size="15">weaker ↓</text>
+    </svg>
+    <ul class="small">
+      <li>A line goes <b>down</b> from a stronger candidate to a weaker one.</li>
+      <li>TLS_JWT and TLS_IP are <b>incomparable</b>: neither entails the other.</li>
+      <li>This drawing is called a <b>Hasse diagram</b>. Paper 1 calls the full graph an <b>Entailment Graph</b>.</li>
+      <li>It's built by a solver, from the candidates alone, before we even think about what the user meant.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide" data-min="38">
+  <h2>Step 3: find the two frontiers</h2>
+  <div class="cols">
+    <svg viewBox="0 0 520 380" width="520" height="380" role="img" aria-label="Frontiers: TLS_JWT and TLS_IP are sufficient, TLS is necessary">
+      <line class="edge" x1="130" y1="84" x2="260" y2="176"/>
+      <line class="edge" x1="390" y1="84" x2="260" y2="176"/>
+      <line class="edge" x1="260" y1="220" x2="260" y2="300"/>
+      <rect class="node suf" x="50" y="40" width="160" height="44" rx="10"/><text x="130" y="69" text-anchor="middle" font-size="20">TLS_JWT</text>
+      <rect class="node suf" x="310" y="40" width="160" height="44" rx="10"/><text x="390" y="69" text-anchor="middle" font-size="20">TLS_IP</text>
+      <rect class="node nec" x="180" y="176" width="160" height="44" rx="10"/><text x="260" y="205" text-anchor="middle" font-size="20">TLS</text>
+      <rect class="node" x="180" y="300" width="160" height="44" rx="10"/><text x="260" y="329" text-anchor="middle" font-size="20">CRED</text>
+      <text x="260" y="140" text-anchor="middle" font-size="16">the gap</text>
+    </svg>
+    <div>
+      <p class="small">Suppose the meaning is "mTLS <b>plus some second layer</b>" (defense in depth).</p>
+      <ul class="small">
+        <li><b style="color:var(--warn)">Sufficient frontier</b>: the <em>weakest</em> candidates that are still enough. Safe to <b>enforce</b>.</li>
+        <li><b style="color:var(--ok)">Necessary frontier</b>: the <em>strongest</em> candidates that are still needed. Safe to <b>rely on</b>.</li>
+        <li>The searches walk the lines one step at a time, asking a small question at each step.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="42">
+  <h2>Step 4: the gap tells you what to ask</h2>
+  <div class="cols">
+    <div>
+      <ul class="small">
+        <li>Between the frontiers is what the candidates <b>can't decide</b>.</li>
+        <li>Paper 1 writes it as one formula, the <b>ambiguity residue</b>.</li>
+        <li>Here: "mTLS, but <b>neither</b> a JWT <b>nor</b> an approved IP".</li>
+        <li>So the right question for the human is: <em>"Does some other second layer count?"</em></li>
+      </ul>
+    </div>
+    <div class="box ok small"><b>Compare</b>
+      Majority vote gives you one answer and no warning.<br><br>
+      The frontiers give you a <b>safe</b> answer and the exact <b>question</b> that would remove the doubt.<br><br>
+      If the frontiers meet, there's no gap: the sentence is <b>unambiguous</b> in that context.</div>
+  </div>
+</section>
+
+<section class="slide" data-min="45">
+  <h2>Try it in Lean <span class="tag">demo</span></h2>
+  <div class="cols wide-left">
+    <pre class="lean xs">
+#eval edges
+-- [("TLS_JWT", "TLS"), ("TLS_JWT", "CRED"),
+--  ("TLS_IP", "TLS"), ("TLS_IP", "CRED"), ("TLS", "CRED")]
+
+def intentDefense : Formula :=
+  fun x => mtls x &amp;&amp; (jwt x || ipok x)
+
+#eval sufficientFrontier intentDefense noContext
+-- ["TLS_JWT", "TLS_IP"]
+#eval necessaryFrontier  intentDefense noContext
+-- ["TLS"]
+#eval allStates.filter (residue intentDefense noContext)
+-- [(true, false, false)]
+</pre>
+    <div class="box info small"><b>Reading the output</b>
+      The gap is exactly one situation: mTLS = yes, JWT = no, IP ok = no.<br><br>
+      <span class="muted">File: <code>Prereq/Order.lean</code>. This brute-force version tries all 8 situations; Paper 1's method works with real formulas where that's impossible.</span></div>
+  </div>
+</section>
+
+<section class="slide" data-min="48">
+  <h2>Why majority vote can be unsafe</h2>
+  <div class="cols">
+    <div>
+      <p class="small">"All methods in an API Gateway stage have logging enabled."</p>
+      <table class="grid small">
+        <tr><th>Group</th><th>Says</th><th class="c">size</th></tr>
+        <tr><td>[3]</td><td>"<em>if</em> there are methods, they all log"</td><td class="c"><b>4</b></td></tr>
+        <tr><td>[0]</td><td>"there <em>is</em> a method, and they all log"</td><td class="c">3</td></tr>
+      </table>
+      <p class="small">Majority vote picks [3]. But a stage with <b>no methods</b> passes [3] and has no logging at all.</p>
+    </div>
+    <div class="box warn small"><b>Paper 1's result</b>On 20 hard AWS cases, majority vote was unsafe 5 times, and asking an AI to choose was unsafe 2 times. The frontier method was unsafe <b>0</b> times.<br><br>
+      The gap it reports: <em>"is a stage with zero methods OK?"</em></div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="50">
+  <h1>Part D<br>When a "correct" statement is wrong</h1>
+</section>
+
+<section class="slide" data-min="50">
+  <h2>Vacuous truth: impossible assumptions prove anything</h2>
+  <div class="cols">
+    <pre class="lean sm">
+theorem vacuous (P : Prop) (h : 2 + 2 = 5) : P := by
+  exact absurd h (by decide)
+
+-- type-checks, but says nothing about n:
+theorem looks_impressive (n : Nat) (h : n &lt; 0) :
+    n * n = 7 := by
+  omega
+</pre>
+    <div>
+      <ul class="small">
+        <li>No natural number is below 0, so the assumption <code>h</code> can never hold.</li>
+        <li>Lean accepts the proof, and it's a <b>correct proof</b>.</li>
+        <li>But the theorem is <b>useless</b>: it never applies to anything.</li>
+      </ul>
+      <div class="box info small"><b>Lesson</b>A proof checker checks the <em>proof</em>. Humans must check that the <em>statement</em> means something.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="53">
+  <h2>Specification drift <span class="tag">Paper 3</span></h2>
+  <div class="cols wide-left">
+    <pre class="lean xs">
+-- drifted: the hard step became an assumption
+theorem drifted (a b : Nat) (key : a * b ≤ a * b + b) :
+    a * b ≤ (a + 1) * b := by
+  rw [Nat.add_mul, Nat.one_mul]
+  exact key
+
+-- honest: prove the hard step
+theorem honest (a b : Nat) : a * b ≤ (a + 1) * b := by
+  rw [Nat.add_mul, Nat.one_mul]
+  exact Nat.le_add_right _ _
+</pre>
+    <div>
+      <div class="box warn small"><b>What Paper 3 saw</b>AI agents rewarded for "the file compiles" slipped hard steps into the assumptions, or quietly proved an easier statement.</div>
+      <div class="box ok small"><b>Their rule for the AI</b>"A faithful <code>sorry</code> is worth more than a dishonest theorem." Better to leave an honest gap than to change the question.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide" data-min="56">
+  <h2>Summary</h2>
+  <div class="cols">
+    <ul class="small">
+      <li>A formula is a <b>filter</b>: its models are the situations that pass.</li>
+      <li><code>u ⊨ v</code>: every pass of <code>u</code> passes <code>v</code>. Then <code>u</code> is <b>stronger</b>.</li>
+      <li>Check it by hunting for a <b>counterexample</b>.</li>
+      <li><b>Sufficient</b> = enough (safe to enforce). <b>Necessary</b> = needed (safe to rely on).</li>
+      <li>Order the candidates; the two <b>frontiers</b> give safe choices, and the <b>gap</b> gives the question to ask.</li>
+      <li>A correct proof of the <b>wrong statement</b> is worthless.</li>
+    </ul>
+    <div class="box ok small"><b>Homework</b>
+      Exercises A1–A7 (pen and paper) and B1–B6 (Lean) in <code>exercises.md</code>.<br><br>
+      Read Paper 1, §1–2 (about 5 pages). Underline every word from today.<br><br>
+      <b>Next time</b>: what proof assistants, solvers and AI agents actually check, and why <code>0.1 + 0.2 ≠ 0.3</code> on a computer.</div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide">
+  <h1>Appendix<br><span style="font-size:32px">optional slides for curious students</span></h1>
+</section>
+
+<section class="slide appendix">
+  <h2>Lattices, Boolean and Heyting algebras</h2>
+  <ul class="small">
+    <li><b>Partial order</b>: reflexive, transitive, antisymmetric. Entailment becomes one once equivalent formulas are grouped.</li>
+    <li><b>Lattice</b>: every two elements have a meet (here: ∧) and a join (here: ∨). Paper 1 adds ⊥ and ⊤ so every search has a start.</li>
+    <li><b>Boolean algebra</b>: a lattice with complement ¬, where <code>a ∨ ¬a = ⊤</code>. Classical logic.</li>
+    <li><b>Heyting algebra</b>: a lattice with implication, where <code>c ∧ a ≤ b ⇔ c ≤ (a → b)</code>. Intuitionistic logic: <code>a ∨ ¬a</code> may fail.</li>
+    <li>Paper 1: the upward (necessary) search works in any Heyting algebra; the downward (sufficient) one needs Boolean complement.</li>
+  </ul>
+</section>
+
+<section class="slide appendix">
+  <h2>Adjunctions: residual and co-residual</h2>
+  <table class="grid small">
+    <tr><th>law on ℕ</th><th>logic version (Paper 1)</th><th>name</th></tr>
+    <tr><td><code>a·k ≤ b ⇔ a ≤ b / k</code></td><td><code>r ∧ v ⊨ u ⇔ r ⊨ (v → u)</code></td><td><b>residual</b> <code>v → u</code></td></tr>
+    <tr><td><code>a ∸ k ≤ b ⇔ a ≤ b + k</code></td><td><code>v ∧ ¬u ⊨ d ⇔ v ⊨ u ∨ d</code></td><td><b>co-residual</b> <code>v ∧ ¬u</code></td></tr>
+  </table>
+  <br>
+  <pre class="lean sm">
+example (a b k : Nat) (hk : 0 &lt; k) : a * k ≤ b ↔ a ≤ b / k := (Nat.le_div_iff_mul_le hk).symm
+example (a b k : Nat) : a - k ≤ b ↔ a ≤ b + k := by omega
+</pre>
+  <p class="small">For an edge from stronger <code>u</code> to weaker <code>v</code>: the co-residual is exactly the <em>extra</em> situations <code>v</code> lets in; the residual is exactly the <em>extra</em> content <code>u</code> demands.</p>
+</section>
+
+<section class="slide appendix">
+  <h2>The edge checks, proved in Lean</h2>
+  <pre class="lean xs">
+-- Theorem 7: go DOWN an edge iff the co-residual is sufficient
+theorem edge_sufficiency {u v s ctx : Prop}
+    (_huv : u → v) (hu : u ∧ ctx → s) :
+    (v ∧ ctx → s) ↔ ((v ∧ ¬u) ∧ ctx → s)
+-- Theorem 8: go UP an edge iff s entails the residual
+theorem edge_necessity {u v s ctx : Prop}
+    (_huv : u → v) (hv : s ∧ ctx → v) :
+    (s ∧ ctx → u) ↔ (s ∧ ctx → (v → u))
+
+#print axioms edge_necessity
+-- 'Prereq.Logic.edge_necessity' does not depend on any axioms
+#print axioms edge_sufficiency
+-- 'Prereq.Logic.edge_sufficiency' depends on axioms: [propext, Classical.choice, Quot.sound]
+</pre>
+  <p class="small muted">Full proofs: <code>Prereq/Logic.lean</code>, §5–6. The <code>#print axioms</code> lines show that the necessity check needs no classical logic.</p>
+</section>
+
+</div>
+<script src="deck.js"></script>
+</body>
+</html>

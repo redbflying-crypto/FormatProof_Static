@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lean 4 Lecture 1</title>
+<link rel="stylesheet" href="deck.css">
+</head>
+<body data-title="Lean 4 · Lecture 1 · Programming in Lean">
+<div id="stage">
+
+<!-- ============================================================ -->
+<section class="slide title-slide" data-min="0">
+  <div class="kicker">Introduction to Lean 4 · Lecture 1 of 2</div>
+  <h1>Programs you can trust,<br>proofs a computer can check</h1>
+  <div class="sub">Interactive theorem proving, setting up Lean,<br>and Lean as a functional programming language</div>
+  <p class="muted small">Companion code: <code>lean-intro/LeanIntro/Lecture1.lean</code> · every example on these slides is in that file</p>
+</section>
+
+<section class="slide" data-min="1">
+  <h2>The plan for these two lectures</h2>
+  <div class="cols">
+    <div class="box info">
+      <b>Lecture 1 (today)</b>
+      <ol class="small">
+        <li>What is an interactive theorem prover, and why should you care?</li>
+        <li>Installing Lean 4, VS Code and Mathlib</li>
+        <li>Lean as a <em>programming language</em>: <code>def</code>, <code>#eval</code>, <code>#check</code>, types, pattern matching, recursion, structures, inductive types</li>
+      </ol>
+    </div>
+    <div class="box ok">
+      <b>Lecture 2</b>
+      <ol class="small">
+        <li>Propositions as types (Curry–Howard)</li>
+        <li>Proofs in term mode and tactic mode</li>
+        <li><code>intro</code> <code>exact</code> <code>apply</code> <code>rw</code> <code>simp</code> <code>cases</code> <code>induction</code> <code>constructor</code> <code>omega</code> <code>decide</code></li>
+        <li>Worked examples: <code>add_comm</code>, list reverse</li>
+        <li>Where to learn more</li>
+      </ol>
+    </div>
+  </div>
+  <p class="muted small">No prior proof-assistant experience assumed. Some familiarity with a functional language (Haskell, OCaml, Scheme) helps but is not required.</p>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="3">
+  <h1>Part I<br>Why interactive theorem proving?</h1>
+</section>
+
+<section class="slide" data-min="3">
+  <h2>What is an interactive theorem prover?</h2>
+  <div class="cols wide-left">
+    <div>
+      <ul>
+        <li>A program in which you <b>state</b> definitions and theorems in a precise formal language…</li>
+        <li>…and <b>prove</b> them step by step, in a dialogue with the machine.</li>
+        <li>The computer checks <em>every</em> step. Nothing gets past it with "clearly" or "it is easy to see".</li>
+        <li>You do the creative work. The machine does the bookkeeping and also helps with automation.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box info"><b>The de Bruijn criterion</b>
+        Every proof is eventually checked by a <em>small, trusted kernel</em>. You only have to trust a few thousand lines of code, not the automation or the person who wrote the proof.</div>
+      <div class="box warn"><b>What it does <em>not</em> check</b>
+        Whether your <em>statement</em> says what you meant. A proof of the wrong theorem is still a proof. We'll come back to this.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="6">
+  <h2>Some milestones</h2>
+  <table class="grid">
+    <tr><th>Year</th><th>Result</th><th>System</th></tr>
+    <tr><td>2005</td><td>Four Colour Theorem (Gonthier, Werner)</td><td>Coq / Rocq</td></tr>
+    <tr><td>2006–</td><td>CompCert: an optimising C compiler proved correct</td><td>Coq / Rocq</td></tr>
+    <tr><td>2009</td><td>seL4: a fully verified operating-system microkernel</td><td>Isabelle/HOL</td></tr>
+    <tr><td>2012</td><td>Feit–Thompson odd order theorem (about 250 pages of group theory)</td><td>Coq / Rocq</td></tr>
+    <tr><td>2014</td><td>Kepler conjecture (Flyspeck, Hales et al.)</td><td>HOL Light, Isabelle</td></tr>
+    <tr><td>2022</td><td>Liquid Tensor Experiment, a challenge set by Peter Scholze</td><td>Lean</td></tr>
+    <tr><td>2023</td><td>Polynomial Freiman–Ruzsa conjecture (Gowers, Green, Manners, Tao), formalised about 3 weeks after the paper appeared</td><td>Lean 4</td></tr>
+    <tr><td>2024–</td><td>AI systems (e.g. AlphaProof, Aristotle) produce olympiad solutions as Lean proofs</td><td>Lean 4</td></tr>
+  </table>
+</section>
+
+<section class="slide" data-min="9">
+  <h2>Why it matters</h2>
+  <div class="cols">
+    <div>
+      <h3>Mathematics</h3>
+      <ul class="small">
+        <li>Long proofs are hard to referee, and errors do get published.</li>
+        <li>Large collaborations can trust each piece without trusting each person.</li>
+        <li>A library like <b>Mathlib</b> collects formalised undergraduate and research mathematics in one checked, searchable place.</li>
+      </ul>
+      <h3>Software</h3>
+      <ul class="small">
+        <li>Testing shows that bugs exist. A proof shows that they don't, <em>with respect to a spec</em>.</li>
+        <li>Verified compilers, OS kernels, cryptography, and cloud security policies (e.g. at AWS).</li>
+      </ul>
+    </div>
+    <div>
+      <h3>AI</h3>
+      <ul class="small">
+        <li>LLMs write plausible but sometimes wrong proofs. A proof checker is an <b>incorruptible referee</b>.</li>
+        <li>Lean gives a yes/no signal that can be used to filter, search and train models.</li>
+        <li>This turns "the model says so" into "the kernel checked it".</li>
+      </ul>
+      <div class="box ok small"><b>The pitch</b>Learn Lean and you get a programming language, a proof assistant, and the ground-truth checker used by today's AI-for-math systems, all in one tool.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="12">
+  <h2>AI-assisted formalisation: current research <span class="tag">arXiv, Nov 2026</span></h2>
+  <p class="small"><b>Autoformalisation</b> means translating informal mathematics or specifications into a formal language like Lean. LLMs make it practical, and also make it risky.</p>
+  <ul class="small">
+    <li><b>Acar &amp; Goldweber</b>, <em>Safe Autoformalization: Sufficiency and Necessity with Entailment Graphs</em> (arXiv 2611.31571).
+      LLM output carries no guarantee that a formula captures what the text <em>meant</em>. The authors certify one-sided adequacy instead: a formula that is <em>sufficient</em> for the intent is safe to enforce, and one that is <em>necessary</em> is safe to rely on.</li>
+    <li><b>Milikic, Đurić &amp; Kunčak</b>, <em>Verified Proof Refactoring with Codex and Qwen</em> (arXiv 2611.31762).
+      An LLM agent shortens existing <b>Lean 4</b> proofs, and a change is kept only if <b>Lean accepts it</b> on every required version.</li>
+    <li><b>Tekriwal et al.</b>, <em>AI-Assisted Auto-formalization for Trustworthy Scientific Computing</em> (arXiv 2611.31033).
+      Case studies on where AI agents fail when formalising numerical and scientific-computing code, and what expert feedback is needed to fix it.</li>
+  </ul>
+  <div class="box warn small"><b>The common thread</b>The checker guarantees the proof. Humans still have to make sure the <em>statement</em> is right, so you need to be able to read and write Lean yourself.</div>
+</section>
+
+<section class="slide" data-min="14">
+  <h2>Lean 4 at a glance</h2>
+  <div class="cols">
+    <ul class="small">
+      <li>Started by Leonardo de Moura at Microsoft Research (2013). Lean 4 is a complete redesign, now developed by the <b>Lean FRO</b>.</li>
+      <li><b>One language for programs and proofs.</b> Lean 4 is itself written in Lean 4 and compiles to efficient C.</li>
+      <li>Based on <b>dependent type theory</b>: types can depend on values, and propositions are types.</li>
+      <li><b>Mathlib</b> is the community maths library: over a million lines, with hundreds of thousands of theorems.</li>
+      <li>Very active community on the Lean Zulip chat.</li>
+    </ul>
+    <div>
+      <pre class="lean sm">
+def double (n : Nat) : Nat := 2 * n     -- a program
+
+#eval double 21                         -- run it: 42
+
+theorem two_plus_two : 2 + 2 = 4 := rfl -- a theorem
+</pre>
+      <p class="small muted">Today we cover the first two lines. Lecture 2 explains the third.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="15">
+  <h1>Part II<br>Setting up Lean</h1>
+</section>
+
+<section class="slide" data-min="15">
+  <h2>Installing Lean 4</h2>
+  <div class="cols">
+    <div>
+      <h3>Recommended: through VS Code</h3>
+      <ol class="small">
+        <li>Install <b>VS Code</b>.</li>
+        <li>Extensions → search <b>"Lean 4"</b> → Install.</li>
+        <li>Click the <b>∀</b> menu → <em>Open Setup Guide</em>. The guide installs <code>elan</code> for you.</li>
+      </ol>
+      <h3>The toolchain</h3>
+      <ul class="small">
+        <li><b>elan</b> is the version manager (like <code>rustup</code>). It installs the right Lean for each project.</li>
+        <li><b>lake</b> is the build tool and package manager (like <code>cargo</code>).</li>
+        <li><b>lean</b> is the compiler and checker itself.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Or from a terminal</h3>
+      <p class="small">Windows (PowerShell):</p>
+      <pre class="shell xs">
+curl.exe -O --location https://raw.githubusercontent.com/leanprover/elan/master/elan-init.ps1
+powershell -ExecutionPolicy Bypass -f elan-init.ps1
+del elan-init.ps1
+</pre>
+      <p class="small">macOS / Linux:</p>
+      <pre class="shell xs">
+curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh
+</pre>
+      <p class="small">Check that it worked (in a new terminal):</p>
+      <pre class="shell xs">
+elan --version
+lean --version
+lake --version
+</pre>
+      <p class="small muted">No install? Try <a href="https://live.lean-lang.org/">live.lean-lang.org</a> in the browser.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="18">
+  <h2>Creating a project</h2>
+  <div class="cols">
+    <div>
+      <h3>A plain Lean project</h3>
+      <pre class="shell sm">
+lake new hello
+cd hello
+lake build
+lake exe hello        # prints: Hello, world!
+</pre>
+      <p class="small">The file <code>lean-toolchain</code> pins the Lean version, and elan reads it automatically.</p>
+      <h3>Our companion project</h3>
+      <pre class="shell sm">
+cd lecture/lean-intro
+lake build            # core Lean only: builds in seconds
+code .                # open in VS Code
+</pre>
+    </div>
+    <div>
+      <h3>A project that uses Mathlib</h3>
+      <pre class="shell xs">
+lake +leanprover-community/mathlib4:lean-toolchain new myproject math
+cd myproject
+lake exe cache get    # download pre-compiled Mathlib (~GBs)
+</pre>
+      <div class="box warn small"><b>Always run <code>lake exe cache get</code></b>Compiling Mathlib from source takes hours. The cache takes minutes.</div>
+      <div class="box info small"><b>Updating</b><code>lake update</code> moves to newer dependency versions. Do it on purpose, not in the middle of an assignment.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="20">
+  <h2>The editor is half the language</h2>
+  <div class="cols wide-left">
+    <div>
+      <ul class="small">
+        <li>Lean checks your file <b>as you type</b>. Errors are underlined in red.</li>
+        <li>The <b>infoview</b> panel (<code>Ctrl+Shift+Enter</code>) shows the output of <code>#eval</code> and <code>#check</code>, and in proofs the current <b>goal</b>.</li>
+        <li>Hover over a name to see its type. <code>Ctrl+click</code> jumps to its definition.</li>
+        <li>Unicode is typed with backslash abbreviations:</li>
+      </ul>
+      <table class="grid">
+        <tr><th>type</th><th>get</th><th>type</th><th>get</th><th>type</th><th>get</th></tr>
+        <tr><td><code>\to</code></td><td>→</td><td><code>\and</code></td><td>∧</td><td><code>\forall</code></td><td>∀</td></tr>
+        <tr><td><code>\a</code></td><td>α</td><td><code>\or</code></td><td>∨</td><td><code>\exists</code></td><td>∃</td></tr>
+        <tr><td><code>\&lt;</code> <code>\&gt;</code></td><td>⟨ ⟩</td><td><code>\not</code></td><td>¬</td><td><code>\iff</code></td><td>↔</td></tr>
+        <tr><td><code>\le</code></td><td>≤</td><td><code>\ne</code></td><td>≠</td><td><code>\cdot</code></td><td>·</td></tr>
+      </table>
+    </div>
+    <div>
+      <div class="goal"><span class="lbl">Infoview: cursor on line 1</span>5</div>
+      <div class="goal"><span class="lbl">Infoview: cursor on line 2</span>2 + 3 : Nat</div>
+      <pre class="lean">
+#eval 2 + 3
+#check 2 + 3
+</pre>
+      <p class="small muted">Live demo: open <code>Lecture1.lean</code> and move the cursor around.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="22">
+  <h1>Part III<br>Lean as a functional programming language</h1>
+</section>
+
+<section class="slide" data-min="22">
+  <h2>First contact: <code>#eval</code> and <code>#check</code></h2>
+  <div class="cols">
+    <div>
+      <pre class="lean sm">
+#eval 2 + 3                    -- 5
+#eval "Hello, " ++ "Lean!"     -- "Hello, Lean!"
+#check 2 + 3                   -- 2 + 3 : Nat
+#check "hi"                    -- "hi" : String
+</pre>
+      <ul class="small">
+        <li><code>#eval e</code> <b>runs</b> <code>e</code> and prints the value.</li>
+        <li><code>#check e</code> prints the <b>type</b> of <code>e</code> without running it.</li>
+        <li><code>e : T</code> is read as "<code>e</code> has type <code>T</code>".</li>
+      </ul>
+    </div>
+    <div>
+      <pre class="lean sm">
+#check (3 : Int)        -- 3 : Int
+#check true             -- Bool.true : Bool
+#check 'a'              -- 'a' : Char
+#check [1, 2, 3]        -- [1, 2, 3] : List Nat
+#check (3, true)        -- (3, true) : Nat × Bool
+</pre>
+      <p class="small"><code>(3 : Int)</code> is a <b>type ascription</b>. On its own, the numeral <code>3</code> defaults to <code>Nat</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="25">
+  <h2>A first surprise: <code>Nat</code> is really the natural numbers</h2>
+  <pre class="lean">
+#eval 7 / 2              -- 3     (natural-number division)
+#eval 7 % 2              -- 1
+#eval 2 - 5              -- 0     (Nat subtraction is truncated!)
+#eval (2 - 5 : Int)      -- -3
+</pre>
+  <div class="cols">
+    <div>
+      <div class="box warn small"><b>Why <code>2 - 5 = 0</code>?</b>
+        <code>Nat</code> has no negative numbers, but every function in Lean must be <b>total</b>: it has to return a value for every input. So subtraction is cut off at 0. Division by zero also returns 0.</div>
+    </div>
+    <div>
+      <div class="box info small"><b>Totality is a design choice</b>
+        Because functions always return a value, they behave like mathematical functions. This matters a lot once we start proving things about them.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="27">
+  <h2>Defining functions</h2>
+  <div class="cols">
+    <div>
+      <pre class="lean sm">
+def double (n : Nat) : Nat := 2 * n
+
+#eval double 21          -- 42
+#check double            -- double (n : Nat) : Nat
+
+def add3 (a b c : Nat) : Nat := a + b + c
+
+#check add3 1            -- add3 1 : Nat → Nat → Nat
+#eval add3 1 2 3         -- 6
+</pre>
+      <p class="small">Function application is juxtaposition: write <code>double 21</code>, not <code>double(21)</code>.</p>
+    </div>
+    <div>
+      <h3>Currying</h3>
+      <p class="small"><code>Nat → Nat → Nat</code> means <code>Nat → (Nat → Nat)</code>. Giving <code>add3</code> one argument returns a function that waits for the rest.</p>
+      <h3>Anonymous functions</h3>
+      <pre class="lean sm">
+#check fun (x : Nat) => x * x   -- Nat → Nat
+#eval (fun x => x * x) 7        -- 49
+#eval [1, 2, 3].map (· * 10)    -- [10, 20, 30]
+</pre>
+      <p class="small"><code>(· * 10)</code> is shorthand for <code>fun x => x * 10</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="30">
+  <h2>Types are values too</h2>
+  <div class="cols">
+    <pre class="lean">
+#check Nat          -- Nat : Type
+#check Nat → Bool   -- Nat → Bool : Type
+#check Type         -- Type : Type 1
+#check Prop         -- Prop : Type
+</pre>
+    <div>
+      <ul class="small">
+        <li>Every expression has a type, <em>including types</em>.</li>
+        <li><code>Type</code> is the type of ordinary data types. It lives in <code>Type 1</code>, which lives in <code>Type 2</code>, and so on. The hierarchy avoids paradoxes like Russell's.</li>
+        <li><code>Prop</code> is the type of <b>propositions</b>, the statements we will prove. It is the key to Lecture 2.</li>
+      </ul>
+      <div class="box info small"><b>Dependent types</b>Because types are values, a type can depend on a value, e.g. "vectors of length <code>n</code>". This is what lets Lean express mathematics.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="32">
+  <h2>Pattern matching</h2>
+  <div class="cols">
+    <div>
+      <pre class="lean">
+def isZero : Nat → Bool
+  | 0     => true
+  | _ + 1 => false
+
+#eval isZero 0      -- true
+#eval isZero 5      -- false
+</pre>
+      <p class="small">Every <code>Nat</code> is either <code>0</code> or <code>n + 1</code> for some <code>n</code>. The pattern <code>_</code> matches anything.</p>
+    </div>
+    <div>
+      <pre class="lean">
+def describe (n : Nat) : String :=
+  match n with
+  | 0 => "zero"
+  | 1 => "one"
+  | _ => "many"
+
+#eval describe 7    -- "many"
+</pre>
+      <div class="box warn small"><b>Exhaustiveness</b>Lean rejects a match that misses a case. Delete the <code>_</code> line and look at the error message.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="35">
+  <h2>Recursion</h2>
+  <div class="cols">
+    <div>
+      <pre class="lean">
+def fib : Nat → Nat
+  | 0     => 0
+  | 1     => 1
+  | n + 2 => fib n + fib (n + 1)
+
+#eval (List.range 10).map fib
+-- [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]
+
+def sum : List Nat → Nat
+  | []      => 0
+  | x :: xs => x + sum xs
+
+#eval sum [1, 2, 3, 4]       -- 10
+</pre>
+    </div>
+    <div>
+      <p class="small">A list is either empty <code>[]</code> or a head and a tail <code>x :: xs</code>. That's exactly the two cases <code>sum</code> covers.</p>
+      <div class="box warn small"><b>Lean insists on termination</b>
+        <pre class="lean xs" style="margin:6px 0">
+def loop (n : Nat) : Nat := loop (n + 1)
+-- error: fail to show termination
+</pre>
+        A non-terminating "function" would let us prove anything (<code>loop n = loop n + 1</code> ⇒ <code>0 = 1</code>). Recursion on a <em>structurally smaller</em> argument, like <code>n</code> from <code>n + 2</code> or <code>xs</code> from <code>x :: xs</code>, is accepted automatically.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="39">
+  <h2>Polymorphism: functions on <code>List α</code></h2>
+  <div class="cols wide-left">
+    <div>
+      <pre class="lean sm">
+def myLength {α : Type} : List α → Nat
+  | []      => 0
+  | _ :: xs => 1 + myLength xs
+
+def myReverse {α : Type} : List α → List α
+  | []      => []
+  | x :: xs => myReverse xs ++ [x]
+
+def myMap {α β : Type} (f : α → β) : List α → List β
+  | []      => []
+  | x :: xs => f x :: myMap f xs
+
+#eval myLength ["a", "b", "c"]   -- 3
+#eval myReverse [1, 2, 3]        -- [3, 2, 1]
+#eval myMap (· + 1) [1, 2, 3]    -- [2, 3, 4]
+</pre>
+    </div>
+    <div>
+      <ul class="small">
+        <li><code>α</code> is a <b>type variable</b>, so the same code works for lists of anything.</li>
+        <li>Curly braces <code>{α : Type}</code> make the argument <b>implicit</b>: Lean works it out from the list you pass.</li>
+        <li>The library already has <code>List.length</code>, <code>List.reverse</code> and <code>List.map</code>. We write our own so that we can <b>prove things about them</b> in Lecture 2.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="43">
+  <h2><code>Option</code>: functions that might not have an answer</h2>
+  <div class="cols">
+    <pre class="lean">
+def safeHead {α : Type} : List α → Option α
+  | []     => none
+  | x :: _ => some x
+
+#eval safeHead [1, 2, 3]          -- some 1
+#eval safeHead ([] : List Nat)    -- none
+</pre>
+    <div>
+      <ul class="small">
+        <li>What is the head of an empty list? A total function has to answer somehow.</li>
+        <li><code>Option α</code> has values <code>none</code> and <code>some a</code>. The type itself tells you that the result might be missing.</li>
+        <li>Lean has no <code>null</code>, and so no null-pointer exceptions.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="45">
+  <h2>Structures: records with named fields</h2>
+  <div class="cols">
+    <div>
+      <pre class="lean">
+structure Point where
+  x : Nat
+  y : Nat
+  deriving Repr
+
+def origin : Point := { x := 0, y := 0 }
+
+def Point.add (p q : Point) : Point :=
+  { x := p.x + q.x, y := p.y + q.y }
+
+def p1 : Point := ⟨1, 2⟩
+
+#eval p1.x               -- 1
+#eval p1.add ⟨3, 4⟩      -- { x := 4, y := 6 }
+</pre>
+    </div>
+    <div>
+      <ul class="small">
+        <li><code>p.x</code> reads a field.</li>
+        <li><code>⟨1, 2⟩</code> is the <b>anonymous constructor</b>: Lean knows from the expected type that it should build a <code>Point</code>.</li>
+        <li>Because the function is named <code>Point.add</code>, we can write <code>p1.add q</code> (<b>dot notation</b>).</li>
+        <li><code>deriving Repr</code> asks Lean to generate code to print the structure, so <code>#eval</code> can show it.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="48">
+  <h2>Inductive types: enumerations</h2>
+  <div class="cols">
+    <pre class="lean">
+inductive Weekday where
+  | monday | tuesday | wednesday | thursday
+  | friday | saturday | sunday
+  deriving Repr
+
+def Weekday.isWeekend : Weekday → Bool
+  | .saturday | .sunday => true
+  | _                   => false
+
+#eval Weekday.saturday.isWeekend  -- true
+#eval Weekday.monday.isWeekend    -- false
+</pre>
+    <div>
+      <ul class="small">
+        <li><code>inductive</code> defines a new type by listing its <b>constructors</b>, the only ways to build a value of that type.</li>
+        <li><code>.saturday</code> is short for <code>Weekday.saturday</code>, because Lean knows the expected type.</li>
+        <li><code>Bool</code> itself is defined like this, with two constructors <code>false</code> and <code>true</code>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="50">
+  <h2>Recursive inductive types: binary trees</h2>
+  <div class="cols wide-left">
+    <pre class="lean sm">
+inductive Tree (α : Type) where
+  | leaf : Tree α
+  | node : Tree α → α → Tree α → Tree α
+  deriving Repr
+
+def Tree.size {α : Type} : Tree α → Nat
+  | .leaf       => 0
+  | .node l _ r => l.size + 1 + r.size
+
+def Tree.mirror {α : Type} : Tree α → Tree α
+  | .leaf       => .leaf
+  | .node l x r => .node r.mirror x l.mirror
+
+def t1 : Tree Nat :=
+  .node (.node .leaf 1 .leaf) 2 (.node .leaf 3 .leaf)
+
+#eval t1.size     -- 3
+</pre>
+    <div>
+      <ul class="small">
+        <li>A constructor may take arguments of the type being defined. That's what makes the type recursive.</li>
+        <li>Functions on trees recurse on the subtrees <code>l</code> and <code>r</code>, so they terminate.</li>
+      </ul>
+      <div class="box info small"><b>Next time</b>We'll prove that <code>t.mirror.size = t.size</code> for <em>every</em> tree <code>t</code>, not just test it on <code>t1</code>. That's exercise D4.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="53">
+  <h2>Build your own natural numbers</h2>
+  <div class="cols wide-left">
+    <pre class="lean xs">
+inductive MyNat where
+  | zero : MyNat
+  | succ : MyNat → MyNat
+  deriving Repr
+
+namespace MyNat
+
+def add : MyNat → MyNat → MyNat
+  | n, zero   => n
+  | n, succ m => succ (add n m)
+
+instance : Add MyNat := ⟨add⟩   -- lets us write a + b
+
+def toNat : MyNat → Nat
+  | zero   => 0
+  | succ n => toNat n + 1
+
+def two : MyNat := succ (succ zero)
+
+#eval (two + two).toNat           -- 4
+
+end MyNat
+</pre>
+    <div>
+      <ul class="small">
+        <li>This is (essentially) how Lean's own <code>Nat</code> is defined: <code>0</code> and successor. The decimal literals are just convenient notation.</li>
+        <li><code>add</code> recurses on its <b>second</b> argument:<br><code>n + 0 = n</code>, <code>n + succ m = succ (n + m)</code>.</li>
+        <li><code>instance : Add MyNat</code> plugs <code>add</code> into the <code>+</code> notation. This is a <b>type class</b>.</li>
+      </ul>
+      <div class="box ok small"><b>Cliffhanger</b>Is <code>a + b = b + a</code> for all <code>a b : MyNat</code>? Testing can't settle that, because there are infinitely many cases. Lecture 2 proves it.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="56">
+  <h2>Summary of Lecture 1</h2>
+  <div class="cols">
+    <div>
+      <ul class="small">
+        <li>An interactive theorem prover checks every step with a small trusted kernel. It's used in mathematics, verified software and AI.</li>
+        <li><code>elan</code> manages Lean versions, <code>lake</code> builds projects, and VS Code shows the infoview.</li>
+        <li>Lean is a <b>pure, total, functional</b> language:
+          <ul><li><code>def</code>, <code>fun</code>, currying, implicit arguments</li>
+              <li>pattern matching and structural recursion</li>
+              <li><code>structure</code> and <code>inductive</code> types</li></ul></li>
+        <li>Types are values, and <code>Prop</code> is a type.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box info"><b>Before Lecture 2</b>
+        <ol class="small" style="margin:6px 0 0">
+          <li>Install Lean and build <code>lean-intro</code>, or use <code>live.lean-lang.org</code>.</li>
+          <li>Do <b>Part A</b> of the exercise sheet (<code>exercises.md</code>).</li>
+          <li>Optional: play the first world of the Natural Number Game.</li>
+        </ol></div>
+      <p class="small muted">Questions?</p>
+    </div>
+  </div>
+</section>
+
+</div>
+<script src="deck.js"></script>
+</body>
+</html>

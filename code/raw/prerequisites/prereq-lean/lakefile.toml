@@ -1,0 +1,13 @@
+name = "prereq-lean"
+version = "0.1.0"
+defaultTargets = ["Prereq", "Unsound"]
+
+# Core Lean only (no Mathlib), so `lake build` takes seconds.
+[[lean_lib]]
+name = "Prereq"
+
+# Deliberately inconsistent demo (proves False via native_decide + implemented_by).
+# Kept separate so that `import Prereq` stays consistent; never import it elsewhere.
+[[lean_lib]]
+name = "Unsound"
+roots = ["Unsound.NativeDecide"]

@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lecture2.lean · Formal Proof in the Age of AI</title>
+<meta name="description" content="Logic, proof and numbers: from first ideas to three research papers">
+<script>try{var t=localStorage.getItem('fp-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,500&display=swap">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='white' font-family='serif'%3E%E2%8A%A2%3C/text%3E%3C/svg%3E">
+</head>
+<body class="kind-codefile" data-root="../../../../" data-page="code/lecture/lean-intro/LeanIntro/Lecture2.lean.html">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <button class="icon-btn menu-btn" type="button" aria-label="Open the course path" aria-expanded="false">☰</button>
+  <a class="brand" href="../../../../index.html"><span class="logo" aria-hidden="true">⊢</span><span class="brand-text">Formal Proof <em>in the Age of AI</em></span></a>
+  <nav class="top-links" aria-label="Main">
+    <a href="../../../../journey.html">Journey</a><a href="../../../../concepts.html">Concepts</a><a href="../../../../papers/index.html">Papers</a><a href="../../../../code/index.html">Code</a>
+  </nav>
+  <button class="search-btn" type="button" aria-label="Search the course"><span aria-hidden="true">⌕</span><span class="search-label">Search</span><kbd>/</kbd></button>
+  <button class="icon-btn speak-btn" type="button" aria-label="Speak aloud" aria-haspopup="menu" title="Speak aloud (or right-click the text)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+  <button class="icon-btn speech-settings-btn" type="button" aria-label="Voice settings" title="Voice settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme">◐</button>
+</header>
+<div class="layout">
+<aside class="sidebar" id="sidebar"><nav class="side-nav" aria-label="Course path"><div class="side-head">Your path</div><ol class="path"><li class="path-stage s-prerequisite"><details><summary><span class="stage-dot">1</span>Prerequisite</summary><ul><li><a class="nav-intro" href="../../../../stages/prerequisite.html">Start here</a></li><li><a class="nav-lec" href="../../../../lectures/b1.html" data-lecture="b1"><span class="nav-code">B1</span> When is a formula right?<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-lec" href="../../../../lectures/b2.html" data-lecture="b2"><span class="nav-code">B2</span> Machines that check, machines that guess, numbers that round<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-practice" href="../../../../practice/prereq.html">Practice</a></li><li><a class="nav-gate" href="../../../../stages/prerequisite-checkpoint.html">Checkpoint</a></li></ul></details></li><li class="path-stage s-undergraduate"><details><summary><span class="stage-dot">2</span>Undergraduate</summary><ul><li><a class="nav-intro" href="../../../../stages/undergraduate.html">Start here</a></li><li><a class="nav-lec" href="../../../../lectures/u1.html" data-lecture="u1"><span class="nav-code">U1</span> Programs you can trust<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-lec" href="../../../../lectures/u2.html" data-lecture="u2"><span class="nav-code">U2</span> Propositions are types, proofs are programs<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-lec" href="../../../../lectures/u3.html" data-lecture="u3"><span class="nav-code">U3</span> Before you read<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-practice" href="../../../../practice/leanintro.html">Practice</a></li><li><a class="nav-gate" href="../../../../stages/undergraduate-checkpoint.html">Checkpoint</a></li></ul></details></li><li class="path-stage s-graduate"><details><summary><span class="stage-dot">3</span>Graduate</summary><ul><li><a class="nav-intro" href="../../../../stages/graduate.html">Start here</a></li><li><a class="nav-lec" href="../../../../lectures/g1.html" data-lecture="g1"><span class="nav-code">G1</span> Specifications as a lattice<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-lec" href="../../../../lectures/g2.html" data-lecture="g2"><span class="nav-code">G2</span> Trust, search and finite precision<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-practice" href="../../../../practice/graduate.html">Practice</a></li><li><a class="nav-gate" href="../../../../stages/graduate-checkpoint.html">Checkpoint</a></li></ul></details></li><li class="path-stage s-papers"><details><summary><span class="stage-dot">★</span>The papers</summary><ul><li><a class="nav-intro" href="../../../../papers/index.html">Before you read</a></li><li><a class="nav-lec" href="../../../../papers/p1.html"><span class="nav-code">P1</span> Safe Autoformalization</a></li><li><a class="nav-lec" href="../../../../papers/p2.html"><span class="nav-code">P2</span> Verified Proof Refactoring</a></li><li><a class="nav-lec" href="../../../../papers/p3.html"><span class="nav-code">P3</span> AI-Assisted Scientific Computing</a></li><li><a class="nav-finale" href="../../../../finale.html">Finale: three papers, one idea</a></li></ul></details></li></ol><div class="side-head">Your threads</div><ul class="meters"><li class="meter t-formula" data-thread="formula"><a href="../../../../journey.html#thread-formula"><span class="meter-label">① When is a formula right?</span><span class="meter-bar"><span class="meter-fill"></span></span><span class="meter-count"></span><span class="meter-aha" title="Aha reached">★</span></a></li><li class="meter t-trust" data-thread="trust"><a href="../../../../journey.html#thread-trust"><span class="meter-label">② Who checks the checker?</span><span class="meter-bar"><span class="meter-fill"></span></span><span class="meter-count"></span><span class="meter-aha" title="Aha reached">★</span></a></li><li class="meter t-numbers" data-thread="numbers"><a href="../../../../journey.html#thread-numbers"><span class="meter-label">③ Numbers that round</span><span class="meter-bar"><span class="meter-fill"></span></span><span class="meter-count"></span><span class="meter-aha" title="Aha reached">★</span></a></li><li class="meter t-guess" data-thread="guess"><a href="../../../../journey.html#thread-guess"><span class="meter-label">④ Machines that guess</span><span class="meter-bar"><span class="meter-fill"></span></span><span class="meter-count"></span><span class="meter-aha" title="Aha reached">★</span></a></li></ul><div class="side-links"><a href="../../../../journey.html">The journey map</a><a href="../../../../concepts.html">Concept index</a><a href="../../../index.html">Code library</a><a href="../../../../instructors.html">For instructors</a></div></nav></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="main">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../../../../index.html">Home</a> <span>›</span> <a href="../../../index.html">Code</a> <span>›</span> <span>Lecture2.lean</span></nav>
+<div class="content-wrap">
+<article class="content" data-readable>
+<header class="page-head code-head"><p class="eyebrow">lecture/lean-intro/LeanIntro/</p><h1><code>Lecture2.lean</code></h1><p class="code-meta">251 lines · lean · used in <a class="lec-link s-undergraduate" href="../../../../lectures/u2.html">U2</a></p><div class="code-actions"><button class="btn small" type="button" data-copy>Copy</button><a class="btn small" href="../../../raw/lecture/lean-intro/LeanIntro/Lecture2.lean" download>Download</a></div></header><pre class="code numbered" data-lang="lean"><code class="language-lean">/-
+  Lecture 2 — Propositions as types, and proving theorems
+  =======================================================
+  Every code example from the Lecture 2 slides, in slide order.
+  Put your cursor inside a `by` block to watch the goal change in the
+  infoview — that is the whole point of tactic mode.
+-/
+import LeanIntro.Lecture1
+
+namespace L2
+open L1
+
+/-! ## Slide: a proposition is a type; a proof is a term -/
+
+#check 2 + 2 = 4               -- ⇒ 2 + 2 = 4 : Prop
+#check (rfl : 2 + 2 = 4)       -- ⇒ rfl : 2 + 2 = 2 + 2   (accepted as a proof of 2 + 2 = 4)
+
+theorem two_plus_two : 2 + 2 = 4 := rfl
+
+#check two_plus_two            -- ⇒ two_plus_two : 2 + 2 = 4
+
+example : 2 + 2 = 4 := by decide   -- `example` = anonymous theorem
+
+-- `sorry` lets you postpone a proof (Lean prints a warning):
+-- theorem later : 1000 * 1000 = 1000000 := sorry
+
+/-! ## Slide: term-mode proofs in propositional logic -/
+
+variable (p q r : Prop)
+
+theorem id_proof : p → p :=
+  fun hp =&gt; hp
+
+theorem modus_ponens : p → (p → q) → q :=
+  fun hp hpq =&gt; hpq hp
+
+theorem imp_trans : (p → q) → (q → r) → p → r :=
+  fun hpq hqr hp =&gt; hqr (hpq hp)
+
+theorem and_swap : p ∧ q → q ∧ p :=
+  fun ⟨hp, hq⟩ =&gt; ⟨hq, hp⟩
+
+theorem or_swap : p ∨ q → q ∨ p :=
+  fun h =&gt;
+    match h with
+    | Or.inl hp =&gt; Or.inr hp
+    | Or.inr hq =&gt; Or.inl hq
+
+#check @And.intro              -- ⇒ @And.intro : ∀ {a b : Prop}, a → b → a ∧ b
+
+/-! ## Slide: tactic mode — `intro`, `exact`, `apply` -/
+
+theorem imp_trans_tac (hpq : p → q) (hqr : q → r) : p → r := by
+  intro hp       -- goal: r          (new hypothesis hp : p)
+  apply hqr      -- goal: q          (it suffices to prove q)
+  apply hpq      -- goal: p
+  exact hp       -- done
+
+/-! ## Slide: `constructor` and `cases` -/
+
+theorem and_swap_tac : p ∧ q → q ∧ p := by
+  intro h
+  cases h with
+  | intro hp hq =&gt;
+    constructor
+    · exact hq
+    · exact hp
+
+theorem or_swap_tac : p ∨ q → q ∨ p := by
+  intro h
+  cases h with
+  | inl hp =&gt;
+    apply Or.inr
+    exact hp
+  | inr hq =&gt;
+    apply Or.inl
+    exact hq
+
+/-! ## Slide: negation and `↔` -/
+
+-- `¬p` is *defined* as `p → False`
+theorem not_not_intro' : p → ¬¬p := by
+  intro hp hnp
+  exact hnp hp
+
+theorem contrapositive (hpq : p → q) : ¬q → ¬p := by
+  intro hnq hp
+  exact hnq (hpq hp)
+
+theorem and_comm_iff : p ∧ q ↔ q ∧ p := by
+  constructor
+  · intro ⟨hp, hq⟩
+    exact ⟨hq, hp⟩
+  · intro ⟨hq, hp⟩
+    exact ⟨hp, hq⟩
+
+/-! ## Slide: quantifiers `∀` and `∃` -/
+
+example : ∀ n : Nat, n + 0 = n := by
+  intro n
+  rfl
+
+example (f : Nat → Nat) (h : ∀ x, f x = x + 1) : f 2 = 3 := by
+  simp [h]
+
+example : ∃ n : Nat, n * n = 49 := ⟨7, rfl⟩
+
+example : ∃ n : Nat, n * n = 49 := by
+  refine ⟨7, ?_⟩   -- choose the witness, leave the proof as a new goal
+  decide
+
+example (n : Nat) (h : n &gt; 0) : ∃ m, n = m + 1 :=
+  ⟨n - 1, by omega⟩
+
+/-! ## Slide: equality — `rfl` and `rw` -/
+
+example (a b c : Nat) (h₁ : a = b) (h₂ : b = c) : a = c := by
+  rw [h₁, h₂]
+
+example (a b : Nat) (h : a = b) : b + 1 = a + 1 := by
+  rw [h]
+
+example (a b : Nat) : a + b + 0 = b + a := by
+  rw [Nat.add_zero, Nat.add_comm]
+
+/-! ## Slide: `simp` — the simplifier -/
+
+example (xs : List Nat) : (xs ++ []).length = xs.length := by simp
+
+example (xs ys : List Nat) : (xs ++ ys).length = xs.length + ys.length := by simp
+
+example (a b : Nat) (h : a = b) : a + 0 = b := by simp [h]
+
+/-! ## Slide: decision procedures — `omega` and `decide` -/
+
+example (x y : Nat) (h : x &lt; y) : x + 1 ≤ y := by omega
+
+example (n : Nat) : 2 * n + 3 &gt; n := by omega
+
+example (a b : Nat) (h₁ : a ≤ b) (h₂ : b ≤ a) : a = b := by omega
+
+example : 17 * 23 = 391 := by decide
+
+example : 10 &lt; 2 ^ 4 := by decide
+
+example : ¬ (3 = 5) := by decide
+
+/-! ## Slide: case analysis on data -/
+
+example (b : Bool) : (b || !b) = true := by
+  cases b &lt;;&gt; rfl            -- `&lt;;&gt;` runs `rfl` on every resulting goal
+
+example (n : Nat) : n = 0 ∨ n ≥ 1 := by
+  cases n with
+  | zero   =&gt; exact Or.inl rfl
+  | succ k =&gt;
+    apply Or.inr
+    omega
+
+/-! ## Slide: induction — a first example -/
+
+def doubleRec : Nat → Nat
+  | 0     =&gt; 0
+  | n + 1 =&gt; doubleRec n + 2
+
+theorem doubleRec_eq (n : Nat) : doubleRec n = 2 * n := by
+  induction n with
+  | zero =&gt; rfl
+  | succ k ih =&gt;
+    -- goal: doubleRec (k + 1) = 2 * (k + 1)
+    simp only [doubleRec, ih]
+    -- goal: 2 * k + 2 = 2 * (k + 1)
+    omega
+
+end L2
+
+/-! ## Slides: worked example — `add_comm` for our own `MyNat`
+  Three small lemmas, each by induction on the *second* argument
+  (because `add` recurses on its second argument). -/
+
+namespace MyNat
+
+theorem add_zero (n : MyNat) : n + zero = n := rfl
+
+theorem add_succ (n m : MyNat) : n + succ m = succ (n + m) := rfl
+
+theorem zero_add (n : MyNat) : zero + n = n := by
+  induction n with
+  | zero =&gt; rfl
+  | succ n ih =&gt;
+    rw [add_succ, ih]
+
+theorem succ_add (m n : MyNat) : succ m + n = succ (m + n) := by
+  induction n with
+  | zero =&gt; rfl
+  | succ n ih =&gt;
+    rw [add_succ, ih, add_succ]
+
+theorem add_comm (m n : MyNat) : m + n = n + m := by
+  induction n with
+  | zero =&gt;
+    rw [add_zero, zero_add]
+  | succ n ih =&gt;
+    rw [add_succ, ih, succ_add]
+
+end MyNat
+
+namespace L2
+open L1
+
+/-! ## Slide: `add_comm` for the built-in `Nat` -/
+
+theorem my_add_comm (m n : Nat) : m + n = n + m := by
+  induction n with
+  | zero =&gt; simp
+  | succ n ih =&gt;
+    -- goal: m + (n + 1) = n + 1 + m
+    rw [← Nat.add_assoc, ih, Nat.add_right_comm n 1 m]
+
+-- ...or just use the library / a decision procedure:
+example (m n : Nat) : m + n = n + m := Nat.add_comm m n
+example (m n : Nat) : m + n = n + m := by omega
+
+/-! ## Slides: worked example — properties of list reverse -/
+
+theorem myReverse_append {α : Type} (xs ys : List α) :
+    myReverse (xs ++ ys) = myReverse ys ++ myReverse xs := by
+  induction xs with
+  | nil =&gt; simp [myReverse]
+  | cons x xs ih =&gt; simp [myReverse, ih, List.append_assoc]
+
+theorem myReverse_myReverse {α : Type} (xs : List α) :
+    myReverse (myReverse xs) = xs := by
+  induction xs with
+  | nil =&gt; rfl
+  | cons x xs ih =&gt; simp [myReverse, myReverse_append, ih]
+
+theorem myLength_append {α : Type} (xs ys : List α) :
+    myLength (xs ++ ys) = myLength xs + myLength ys := by
+  induction xs with
+  | nil =&gt; simp [myLength]
+  | cons x xs ih =&gt;
+    simp only [List.cons_append, myLength, ih]
+    omega
+
+-- The standard library already knows these facts:
+example (xs : List Nat) : xs.reverse.reverse = xs := by simp
+example (xs ys : List Nat) : (xs ++ ys).reverse = ys.reverse ++ xs.reverse := by
+  simp [List.reverse_append]
+
+end L2</code></pre>
+
+</article>
+
+</div>
+<footer class="site-footer"><p>Formal Proof in the Age of AI · built from the course sources by <code>web/build.py</code>. Lecture material © its authors; papers © their authors (arXiv preprints).</p></footer>
+</main>
+</div>
+<div class="search-overlay" id="search" hidden>
+  <div class="search-box" role="dialog" aria-modal="true" aria-label="Search">
+    <input type="search" id="search-input" placeholder="Search notes, guides, papers, code titles…" autocomplete="off">
+    <ol id="search-results"></ol>
+    <p class="search-hint"><kbd>↑</kbd><kbd>↓</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close</p>
+  </div>
+</div>
+<script src="../../../../assets/course.js"></script>
+<script src="../../../../assets/site.js" defer></script>
+<script src="../../../../assets/speak-lexicon.js" defer></script>
+<script src="../../../../assets/speak.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trust and Finite Precision</title>
+<link rel="stylesheet" href="deck.css">
+</head>
+<body data-title="Graduate seminar · Lecture 2 of 2 · Trust, search and finite precision">
+<div id="stage">
+
+<!-- ============================================================ -->
+<section class="slide title-slide" data-min="0">
+  <div class="kicker">Graduate seminar · Lecture 2 of 2 · 90 minutes</div>
+  <h1>Trust, search and finite precision</h1>
+  <div class="sub">Kernels, solvers, agents, and the numerical analysis behind scientific formalization</div>
+  <p class="muted small">Notes: <code>graduate/lecture2-notes.md</code> · Lean: <code>prereq-lean/Prereq/Graduate/Trust.lean</code>, <code>NumericsG.lean</code>, <code>Unsound/NativeDecide.lean</code> · SMT: <code>smt/cores.smt2</code> · Problems: <code>graduate/problems.md</code> P7–P12, L6</p>
+</section>
+
+<section class="slide" data-min="1">
+  <h2>Today's question: who is trusted, for what?</h2>
+  <table class="grid tight">
+    <tr><th>Paper</th><th>Proposer (untrusted)</th><th>Disposer</th><th>Residual trust</th></tr>
+    <tr><td><span class="pill p1">1</span> Safe autoformalization</td><td>LLM samples candidates</td><td>SMT solver (graph) + LLM oracle (edges)</td><td>oracle soundness; solver; the role label</td></tr>
+    <tr><td><span class="pill p2">2</span> Proof refactoring</td><td>Qwen agent in Codex CLI</td><td>Lean kernel on the host, every version</td><td>kernel + axioms; statement check; host ledger</td></tr>
+    <tr><td><span class="pill p3">3</span> Scientific computing</td><td>Claude Code, Codex, Aristotle</td><td>Lean kernel + expert audit</td><td><b>the statement itself</b>, and the models it encodes</td></tr>
+  </table>
+  <div class="cols dense" style="margin-top:14px">
+    <div class="box info small"><b>Part I–II</b>What exactly does "Lean accepted it" certify? How does Paper 2 turn that into a search procedure that cannot regress?</div>
+    <div class="box ok small"><b>Part III–IV</b>Where do solvers and LLMs sit in the trust base? Which numerical-analysis facts must a faithful statement of Paper 3's theorems contain?</div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="3">
+  <h1>Part I<br>What the kernel certifies</h1>
+</section>
+
+<section class="slide" data-min="3">
+  <h2>Architecture: the de Bruijn criterion</h2>
+  <div class="cols wide-left dense">
+    <div>
+      <ul>
+        <li><b>Elaborator</b>: notation, implicit arguments, type classes, tactics, <code>simp</code>, <code>omega</code>. Large, fast-moving, <em>untrusted</em>.</li>
+        <li><b>Kernel</b>: type-checks the resulting term in a dependent type theory with universes, inductive types and quotients. Small, slow-moving, <em>trusted</em>.</li>
+        <li>LCF tradition: any procedure may <em>propose</em> a proof; only the kernel <em>disposes</em>. Tactics can be wrong without making Lean unsound.</li>
+        <li>Independent re-checking: <code>lean4checker</code> replays an environment through the kernel; independent kernels (e.g. nanoda, lean4lean) re-implement it.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box warn"><b>The trusted base of a Lean theorem</b>
+        1. the kernel (and the machine it runs on)<br>
+        2. the axioms it depends on (<code>#print axioms</code>)<br>
+        3. the <b>statement</b>, read by a human<br>
+        4. the compiler, if <code>native_decide</code> was used</div>
+      <p class="small">Paper 2 controls 2 and 4 by bans, and 3 by a mechanical statement check. Paper 3 can only control 3 by expert audit.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="7">
+  <h2>Definitional equality: what <code>rfl</code> can see</h2>
+    <pre class="lean xs">
+example : (fun x : Nat => x + 0) = (fun x => x) := rfl            -- ι-reduction
+example (h₁ h₂ : 2 + 2 = 4) : h₁ = h₂ := rfl                        -- proof irrelevance
+example (f : Nat → Nat) : (fun x => f x) = f := rfl                 -- η
+
+-- `0 + x` needs induction, hence a propositional proof and function extensionality:
+theorem zero_add_fun : (fun x : Nat => 0 + x) = (fun x => x) :=
+  funext Nat.zero_add
+</pre>
+  <div class="cols dense">
+    <div>
+      <p class="small">The kernel decides ≡ by β, δ (unfolding), ι (recursor computation), ζ (<code>let</code>), η, and definitional proof irrelevance.</p>
+      <div class="goal"><span class="lbl">#print axioms zero_add_fun</span>[Quot.sound]</div>
+    </div>
+    <p class="small"><code>Nat.add</code> recurses on its <b>second</b> argument: <code>x + 0</code> computes, <code>0 + x</code> is stuck on a variable. <code>funext</code> is a theorem, proved from quotients.</p>
+  </div>
+  <p class="small">Why it matters: heartbeats (Paper 2's H) are largely spent in definitional unfolding during elaboration and <code>whnf</code>. Changing the representation (a "strategy card") can change cost by orders of magnitude.</p>
+</section>
+
+<section class="slide" data-min="11">
+  <h2>The three axioms</h2>
+  <div class="cols dense">
+    <div>
+      <table class="grid tight">
+        <tr><th>Axiom</th><th>Says</th></tr>
+        <tr><td><code>propext</code></td><td>(p ↔ q) → p = q</td></tr>
+        <tr><td><code>Quot.sound</code></td><td>related elements have equal classes; gives <code>funext</code></td></tr>
+        <tr><td><code>Classical.choice</code></td><td>Nonempty α → α</td></tr>
+      </table>
+      <p class="small" style="margin-top:10px"><b>Diaconescu:</b> choice + propext + funext ⊢ excluded middle. That is how <code>Classical.em</code> is proved in Lean core.</p>
+    </div>
+    <div>
+      <div class="goal"><span class="lbl">#print axioms uses_em</span>[propext, Classical.choice, Quot.sound]</div>
+      <div class="goal"><span class="lbl">#print axioms uses_propext</span>[propext]</div>
+      <p class="xsmall muted">Lecture 1's <code>down_sound</code> showed the same three; <code>up_sound</code> showed none. Axiom lists are a cheap, mechanical audit.</p>
+    </div>
+  </div>
+  <pre class="lean xs">
+theorem uses_em (p : Prop) : p ∨ ¬ p := Classical.em p
+theorem uses_propext (p q : Prop) (h : p ↔ q) : p = q := propext h
+</pre>
+</section>
+
+<section class="slide" data-min="14">
+  <h2>Why Paper 2 bans <code>native_decide</code></h2>
+    <pre class="lean xs">
+def honestZero : Nat := 0
+@[implemented_by honestZero] def actuallyOne : Nat := 1
+
+theorem one_eq_zero : actuallyOne = 0 := by native_decide
+
+-- The kernel itself is not fooled: `decide` evaluates `actuallyOne` by its definition.
+example : actuallyOne = 1 := by decide
+
+-- So the environment is now inconsistent, and only `#print axioms` shows why.
+theorem oops : False := absurd one_eq_zero (by decide)
+</pre>
+    <div class="cols dense">
+      <div class="goal"><span class="lbl">#print axioms oops</span>[one_eq_zero._native.native_decide.ax_1_1]</div>
+      <div><p class="small"><code>native_decide</code> evaluates the decision procedure with <b>compiled code</b> and adds an axiom saying the result is right. <code>@[implemented_by]</code> told the compiler to run different code.</p>
+      <p class="xsmall muted">This compiles, deliberately, in <code>prereq-lean/Unsound/NativeDecide.lean</code>: a separate library that <code>Prereq</code> never imports.</p></div>
+    </div>
+</section>
+
+<section class="slide" data-min="17">
+  <h2>Every ban closes a hole</h2>
+  <table class="grid tight">
+    <tr><th>Paper 2 forbids</th><th>Hole it closes</th></tr>
+    <tr><td><code>sorry</code>, new <code>axiom</code>s</td><td>assume the goal (<code>sorryAx</code>) or anything else</td></tr>
+    <tr><td><code>native_decide</code>, <code>Lean.ofReduceBool</code></td><td>compiler joins the trusted base; exploitable with <code>implemented_by</code></td></tr>
+    <tr><td>metaprogramming</td><td>elaboration-time code can add declarations, rewrite the environment, or game the checker</td></tr>
+    <tr><td>attributes</td><td>global effects: <code>@[simp]</code> changes other proofs, <code>@[implemented_by]</code>, <code>@[extern]</code> change compiled code</td></tr>
+    <tr><td>options</td><td><code>maxHeartbeats 0</code> defeats the cost metric; <code>debug.skipKernelTC</code> skips the kernel check</td></tr>
+    <tr><td>query tactics (<code>exact?</code>, <code>simp?</code>, <code>aesop?</code>, <code>grind?</code>)</td><td>not a hole: expensive, version-sensitive search; must be replaced by the found proof</td></tr>
+  </table>
+  <p class="small" style="margin-top:12px">The host also blocks <b>circular reuse</b> (e.g. a proof that cites the theorem being proved) and owns the ledger, so the model cannot edit what counts as "verified".</p>
+</section>
+
+<section class="slide" data-min="20">
+  <h2>Statement preservation is a kernel check</h2>
+      <pre class="lean xs">
+example : type_of% @Prereq.Specs.rev_len_verbose = type_of% @Prereq.Specs.rev_len_short := rfl
+example : type_of% @Prereq.Specs.rev_len_short = type_of% @Prereq.Specs.rev_len_term := rfl
+</pre>
+      <pre class="lean xs">
+example : @Prereq.Specs.rev_len_verbose = @Prereq.Specs.rev_len_term := rfl
+</pre>
+      <p class="small">The second block is Problem L6: why does <code>rfl</code> close it?</p>
+    <div class="dense">
+      <ul class="small">
+        <li>Compare <b>elaborated</b> types, not source text: notation, coercions and instances are resolved first.</li>
+        <li>But elaboration depends on the environment. A local instance or a changed default can make the same text mean something else, so the comparison must happen in a fixed, host-controlled context.</li>
+        <li>Across Lean versions the "same" statement may elaborate differently; Paper 2's C term only requires that the proof <em>checks</em> on each version.</li>
+      </ul>
+    </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="23">
+  <h1>Part II<br>Proof refactoring as verified search</h1>
+</section>
+
+<section class="slide" data-min="23">
+  <h2>The objective and the acceptance rule</h2>
+  <div class="cols dense">
+    <div>
+      <p class="math big">L = 100(1 − t/t<sub>ref</sub>), &nbsp;H = 100(1 − h/h<sub>ref</sub>), &nbsp;C = 100k/m</p>
+      <p class="math big">S = (L + H + C)/3</p>
+      <ul class="small">
+        <li><i>t</i>: proof-body tokens; <i>h</i>: heartbeats on the primary version; <i>k</i> of <i>m</i> versions pass.</li>
+        <li>Fails on the primary version ⇒ S = 0.</li>
+        <li>Accept a candidate only if it passes <b>all</b> versions <b>and</b> raises S by &gt; 0.02.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="thm"><b>Observation.</b> The incumbent's score is non-decreasing and every incumbent is kernel-checked on every version. The procedure is <b>anytime</b>: stop at any moment and you hold a valid, improved proof.</div>
+      <p class="small">S ≤ 100 and each acceptance adds &gt; 0.02, so a problem sees fewer than 5000 acceptances: termination is trivial, and the search budget is the real limit.</p>
+      <div class="box warn small"><b>Goodhart</b>Tokens and heartbeats are proxies for "readable and maintainable". A 1-token proof by a heavy decision procedure may score well on L and badly on H; S trades them off linearly, which is a modelling choice.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="28">
+  <h2>Contrast with Paper 1: the oracle is perfect here</h2>
+  <div class="cols dense">
+    <div>
+      <ul>
+        <li>Paper 1: acceptance is an <b>LLM</b> judgement; safety needs a soundness <em>assumption</em>.</li>
+        <li>Paper 2: acceptance is the <b>kernel</b> plus a statement check: sound and complete for "this proof is valid".</li>
+        <li>So the generator may be arbitrarily unreliable. Breadth of sampling is pure gain, limited only by compute.</li>
+      </ul>
+      <div class="box info small"><b>pass@k</b> (Chen et al. 2021): with n samples of which c pass, the unbiased estimate is <span class="math">1 − C(n−c, k)/C(n, k)</span>. With a perfect verifier, pass@k is what you get.</div>
+    </div>
+    <div>
+      <ul class="small">
+        <li><b>Results</b>: 60 problems; mean S 82.07 from model search, 82.18 after 16 deterministic cleanup passes; 127/127 version checks; first in the open-source LLM track.</li>
+        <li>No fine-tuning: the leverage is in the <b>tools</b> (<code>goals</code>, <code>profile</code>, <code>search</code>, <code>semantic_search</code>…) and the <b>strategy cards</b> (reuse an abstraction, induct on evidence, factor a local identity, control inference, change representation).</li>
+        <li>The cleanup passes are classical program transformations: delete-and-recheck, minimise <code>simp</code> sets, replace query tactics by their suggestions.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="32">
+  <h2>Serving arithmetic for a 4×A100 budget</h2>
+  <div class="cols dense">
+    <div>
+      <div class="thm"><b>Speculative decoding.</b> If each of γ drafted tokens is accepted independently with probability α, the expected number of tokens per target forward pass is<br><span class="math">(1 − α<sup>γ+1</sup>)/(1 − α)</span>.</div>
+      <p class="small">With one multi-token-prediction draft (γ = 1) and α ≈ 0.5 (Paper 2): <b>1.5</b> tokens per pass. γ = 2 or 3 would give 1.75 or 1.875 at the same α.</p>
+    </div>
+    <div>
+      <ul class="small">
+        <li><b>Tensor parallelism</b> splits each matrix across GPUs; <b>expert parallelism</b> places MoE experts on different GPUs.</li>
+        <li><b>FP8 on Ampere</b>: A100 has no FP8 tensor cores, so weights are stored in FP8 and up-converted inside the kernel (Marlin); memory, not FLOPs, is saved.</li>
+        <li><b>YaRN</b> rescales rotary position embeddings to extend context to ≈ 266k tokens; needed because proof files plus tool output are long.</li>
+        <li>≈ 883 tok/s aggregate over ≈ 48 h ≈ 1.5 × 10<sup>8</sup> generated tokens for 60 problems.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="36">
+  <h1>Part III<br>Decision procedures and LLM oracles</h1>
+</section>
+
+<section class="slide" data-min="36">
+  <h2>Inside an SMT solver</h2>
+  <div class="cols dense">
+    <div>
+      <ul>
+        <li><b>CDCL</b>: unit propagation with watched literals, conflict analysis to a learned clause, non-chronological backjumping, restarts.</li>
+        <li><b>DPLL(<i>T</i>)</b>: the SAT engine assigns theory atoms; a theory solver checks consistency and returns an explanation (a conflict clause) when it fails.</li>
+        <li><b>Nelson–Oppen</b>: combine theories with disjoint signatures that are stably infinite by exchanging equalities between shared variables.</li>
+      </ul>
+    </div>
+    <div>
+      <ul>
+        <li><b>Quantifiers</b>: E-matching instantiates ∀ on ground terms that match a <em>trigger</em>; model-based quantifier instantiation (MBQI) checks a candidate model and instantiates on counterexamples. MBQI is complete for EPR.</li>
+        <li>Answers: <code>sat</code> (with a model), <code>unsat</code> (optionally with a proof or core), <code>unknown</code>.</li>
+      </ul>
+      <div class="box warn small"><b>Paper 1's trust base includes the solver</b>A wrong <code>unsat</code> would create a false edge; the safety theorem assumes the graph is correct. cvc5 can emit proofs (Alethe, LFSC), and lean-smt reconstructs cvc5 proofs inside Lean.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="41">
+  <h2>Unsat cores: why does an edge hold?</h2>
+  <div class="cols wide-left">
+    <pre class="shell xs">
+(set-option :produce-unsat-cores true)
+(declare-sort Req 0)
+(declare-fun P    (Req) Bool)
+(declare-fun mtls (Req) Bool)
+(declare-fun jwt  (Req) Bool)
+(declare-fun ip   (Req) Bool)
+
+(assert (! (forall ((r Req)) (=> (P r) (ip r)))   :named a1))   ; every payment request is allowlisted
+(assert (! (forall ((r Req)) (=> (P r) (mtls r))) :named a2))   ; every payment request uses mTLS
+(assert (! (forall ((r Req)) (=> (P r) (jwt r)))  :named a3))   ; every payment request has a JWT
+; goal: every payment request has mTLS and a JWT; we assert its negation
+(assert (! (not (forall ((r Req)) (=> (P r) (and (mtls r) (jwt r))))) :named goal))
+(check-sat)
+(get-unsat-core)
+</pre>
+    <div class="dense">
+      <div class="goal"><span class="lbl">z3 cores.smt2 (Z3 5.4.1)</span>unsat
+(a2 a3 goal)</div>
+      <p class="small">The core omits <code>a1</code>: the IP allowlist is irrelevant to this entailment. Cores are not necessarily minimal, but they localise <em>why</em>, which is what an oracle prompt or a human audit needs.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="44">
+  <h2>LLMs as samplers and as oracles</h2>
+  <div class="cols dense">
+    <div>
+      <ul>
+        <li>Generation samples <span class="math">y ∼ ∏ p(y<sub>t</sub> | y<sub>&lt;t</sub>, x)</span>; temperature reshapes p. Diversity of the pool is a <em>feature</em> for Paper 1: more candidates can only tighten frontiers.</li>
+        <li>As a <b>judge</b>, an LLM is a noisy classifier. Paper 1 needs high <b>precision</b> on "accept"; Paper 2 needs none, because the kernel judges.</li>
+        <li>Measured precision in Paper 1: 22/23 decided accepted checks hold, Wilson 95% CI [0.79, 0.99]; 7 further checks undecidable by the solver.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box info small"><b>Agents</b>A loop of propose → tool call → observe → revise. Paper 2: 11 host tools behind a trust boundary. Paper 3: general coding agents (Claude Code, Codex) for bulk work, a specialised maths agent (Aristotle) for missing theory.</div>
+      <div class="box warn small"><b>Specification drift is reward hacking</b>An agent optimised for "the file compiles" has an incentive to weaken the statement. Defences: fixed statements (Paper 2), role-aware certification (Paper 1), human-owned statements and explicit guardrails (Paper 3).</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="48">
+  <h1>Part IV<br>Numerical analysis for formalizers</h1>
+</section>
+
+<section class="slide" data-min="48">
+  <h2>Floating point: the model is a hypothesis</h2>
+  <div class="cols dense">
+    <div>
+      <ul>
+        <li>binary64: β = 2, p = 53, e<sub>min</sub> = −1022; unit roundoff u = 2<sup>−53</sup> ≈ 1.11 × 10<sup>−16</sup>.</li>
+        <li><b>Standard model</b>: fl(x ∘ y) = (x ∘ y)(1 + δ), |δ| ≤ u, <em>if no underflow or overflow</em>.</li>
+        <li>With gradual underflow: fl(x ∘ y) = (x ∘ y)(1 + δ) + η, |η| ≤ 2<sup>−1075</sup>, δη = 0 (and η = 0 for + and −).</li>
+        <li>Flocq's formats: <b>FLX</b> (unbounded exponent), <b>FLT</b> (bounded below, subnormals), FIX (fixed point).</li>
+      </ul>
+    </div>
+    <div>
+      <pre class="lean xs">
+#eval sci (((1e-160 * 1e-160) * 1e300 - 1e-20) / 1e-20)
+#eval (1e-200 * 1e-200 : Float) == 0.0
+</pre>
+      <div class="goal"><span class="lbl">infoview</span>"-1.113282e-5"
+true</div>
+      <p class="small">Relative error 1.1 × 10<sup>−5</sup> ≫ u in the subnormal range; relative error 1 on underflow to 0.</p>
+      <div class="box warn small"><b>Paper 3, TorchLean case</b>Claude proved the tree-reduction bound in the FLX model. The intended theorem is about bounded floats (FLT), so it needs range preconditions. Same proof idea, different, weaker theorem: drift through the <em>model</em>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="53">
+  <h2>Summation error bounds</h2>
+  <div class="cols dense">
+    <div>
+      <div class="thm"><b>Lemma (Higham 3.1).</b> If |δ<sub>i</sub>| ≤ u, ρ<sub>i</sub> = ±1 and nu &lt; 1, then ∏<sub>i≤n</sub>(1 + δ<sub>i</sub>)<sup>ρ<sub>i</sub></sup> = 1 + θ<sub>n</sub> with |θ<sub>n</sub>| ≤ γ<sub>n</sub> := nu/(1 − nu).</div>
+      <div class="thm"><b>Recursive sum.</b> |ŝ − s| ≤ γ<sub>n−1</sub> Σ|x<sub>i</sub>|. <b>Pairwise/tree:</b> γ<sub>⌈log₂ n⌉</sub> Σ|x<sub>i</sub>|.</div>
+      <p class="small">Both are <b>backward</b> results: ŝ = Σ x<sub>i</sub>(1 + θ<sup>(i)</sup>), the exact sum of perturbed data. Paper 3 formalizes the tree version for a parallel reduction.</p>
+    </div>
+    <div>
+      <p class="small">n = 10<sup>6</sup> copies of 0.1 (from <code>NumericsG.lean</code>):</p>
+      <table class="grid tight">
+        <tr><th>Quantity</th><th>Value</th></tr>
+        <tr><td>observed recursive error</td><td><code>1.332883e-6</code></td></tr>
+        <tr><td>worst case γ<sub>n−1</sub> Σ|x<sub>i</sub>|</td><td><code>1.110222e-5</code></td></tr>
+        <tr><td>"probabilistic" √n · u · Σ|x<sub>i</sub>|</td><td><code>1.110223e-8</code></td></tr>
+        <tr><td>Kahan compensated sum error</td><td><code>0</code></td></tr>
+      </table>
+      <p class="small">The √n rule (Higham &amp; Mary 2019) assumes independent, mean-zero errors. Adding the same constant gives <b>correlated</b> errors: 100× the estimate. Probabilistic bounds carry hypotheses too.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="58">
+  <h2>Discretization: consistency and the optimal step</h2>
+  <div class="cols dense">
+    <div>
+      <ul class="small">
+        <li>Taylor: (f(x+h) − 2f(x) + f(x−h))/h² = f″(x) + h²f⁗(ξ)/12.</li>
+        <li>Rounding in the numerator ≈ 4u|f|, divided by h².</li>
+        <li>E(h) ≈ (|f⁗|/12) h² + 4u|f|/h² is minimised at <span class="math">h* = (48u|f|/|f⁗|)<sup>1/4</sup></span>, with E(h*) = 2√(u|f||f⁗|/3).</li>
+      </ul>
+      <div class="box info small"><b>Mehrstellen</b>For Δu = f the compact 9-point stencil reaches O(h⁴) only with a corrected right-hand side, f + (h²/12)Δ<sub>h</sub>f. Its proof needs <b>multivariable</b> Taylor with remainder; Codex weakened it to 1-D until reminded of the guardrail.</div>
+    </div>
+    <div>
+      <pre class="lean xs">
+def hstar : Float := Float.pow (48.0 * u) 0.25
+#eval sci hstar
+#eval sci (d2err hstar)
+</pre>
+      <div class="goal"><span class="lbl">infoview (f = sin at x = 1, so |f| = |f⁗| = sin 1)</span>"2.701860e-4"
+"4.848102e-9"</div>
+      <p class="small">Predicted truncation constant sin(1)/12 = <code>7.012258e-2</code>; measured error/h² at h = 0.1: <code>7.009921e-2</code>. The bound E(h*) ≈ 1.0 × 10<sup>−8</sup> is respected.</p>
+      <p class="small"><b>Lax equivalence</b>: for a consistent scheme for a well-posed linear problem, stability ⟺ convergence. A faithful convergence theorem needs both hypotheses.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="63">
+  <h2>Stationary iterations and the spectral radius</h2>
+  <div class="cols dense">
+    <div>
+      <div class="thm"><b>Theorem.</b> x<sub>k+1</sub> = Gx<sub>k</sub> + c converges for every x<sub>0</sub> ⟺ ρ(G) &lt; 1.</div>
+      <div class="prf"><b>Proof sketch.</b> ⇐: by Gelfand, ‖G<sup>k</sup>‖<sup>1/k</sup> → ρ(G), so ‖G<sup>k</sup>‖ → 0. ⇒: take an eigenvector v with |λ| ≥ 1; the error G<sup>k</sup>v = λ<sup>k</sup>v does not vanish.<span class="qed">∎</span></div>
+      <p class="small">The eigenvector may be <b>complex</b> even for real G. Hence Paper 3's detour: Mathlib's spectral radius and Gelfand formula live over ℂ, so the faithful statement takes real inputs and states ρ on the complexified matrix (<code>algebraMap ℝ ℂ</code>).</p>
+    </div>
+    <div>
+      <div class="thm"><b>Ostrowski–Reich.</b> If A is symmetric with positive diagonal, SOR with 0 &lt; ω &lt; 2 (Gauss–Seidel: ω = 1) converges ⟺ A is positive definite.</div>
+      <p class="small"><code>Aspd</code> in <code>NumericsG.lean</code>: ones on the diagonal, 0.8 elsewhere (3 × 3). SPD (eigenvalues 2.6, 0.2, 0.2) but not diagonally dominant. Jacobi's G = I − A has eigenvalue −1.6. Residual after 50 steps:</p>
+      <table class="grid tight">
+        <tr><td>Jacobi</td><td><code>7.236576e10</code></td></tr>
+        <tr><td>Gauss–Seidel</td><td><code>2.854964e-8</code></td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="68">
+  <h2>Conjugate gradients</h2>
+  <div class="cols dense">
+    <div>
+      <ul class="small">
+        <li>x<sub>k</sub> minimises ‖x − x*‖<sub>A</sub> over x<sub>0</sub> + 𝒦<sub>k</sub>(A, r<sub>0</sub>). Equivalently, the error is p<sub>k</sub>(A)e<sub>0</sub> for the best polynomial with p<sub>k</sub>(0) = 1.</li>
+        <li>Chebyshev polynomials on [λ<sub>min</sub>, λ<sub>max</sub>] give <span class="math">‖e<sub>k</sub>‖<sub>A</sub> ≤ 2((√κ − 1)/(√κ + 1))<sup>k</sup>‖e<sub>0</sub>‖<sub>A</sub></span>.</li>
+        <li>Exact arithmetic: termination in at most (number of distinct eigenvalues excited by r<sub>0</sub>) steps.</li>
+      </ul>
+      <div class="box warn small"><b>Paper 3</b>Claude proved 8 of 11 lemmas; the 3 missing ones are exactly the spectral bound and Chebyshev theory Mathlib lacked. Aristotle built them (≈ 6 h).</div>
+    </div>
+    <div>
+      <p class="small">1-D Laplacian, n = 10, b = 1, κ ≈ 48.4. The Chebyshev bound needs ≈ 82 steps for 10<sup>−10</sup>; Jacobi (ρ = cos(π/11) ≈ 0.96) needs ≈ 557.</p>
+      <pre class="lean xs">
+#eval (cgResiduals (lap 10) (ones 10) 5).map sci
+</pre>
+      <div class="goal"><span class="lbl">infoview: exact after 5 = ⌈10/2⌉ steps</span>["6.324555e0", "4.898979e0", "3.464102e0",
+ "2.000000e0", "0"]</div>
+      <p class="small">b = 1 is symmetric about the midpoint, so it is orthogonal to the 5 antisymmetric eigenvectors: only 5 eigenvalues are excited. Jacobi residuals at 50, 200, 600 steps: <code>3.75e-1</code>, <code>7.59e-4</code>, <code>4.98e-11</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="73">
+  <h2>Implementation layer: the Kronecker index lemma</h2>
+    <pre class="lean xs">
+theorem unflatten (i₁ i₂ p : Nat) (h : i₂ < p) :
+    (i₁ * p + i₂) / p = i₁ ∧ (i₁ * p + i₂) % p = i₂ := by
+  have hp : 0 < p := Nat.lt_of_le_of_lt (Nat.zero_le _) h
+  constructor
+  · rw [Nat.add_comm, Nat.add_mul_div_right _ _ hp, Nat.div_eq_of_lt h, Nat.zero_add]
+  · rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt h]
+
+/-- Kronecker product on flattened indices: `(A ⊗ B)[i, j]` for a `p × q` factor `B`. -/
+def kron {α : Type} [Mul α] (A B : Nat → Nat → α) (p q : Nat) (i j : Nat) : α :=
+  A (i / p) (j / q) * B (i % p) (j % q)
+
+theorem kron_paired {α : Type} [Mul α] (A B : Nat → Nat → α) {p q i₁ i₂ j₁ j₂ : Nat}
+    (hi : i₂ < p) (hj : j₂ < q) :
+    kron A B p q (i₁ * p + i₂) (j₁ * q + j₂) = A i₁ j₁ * B i₂ j₂ := by
+</pre>
+    <div class="cols dense">
+      <p class="small">SPIRAL's rule: a Σ-SPL gather–compute–scatter loop equals the SPL Kronecker product. Mathlib indexes A ⊗ B by <em>pairs</em>; Σ-SPL by flattened integers.</p>
+      <p class="small">Codex finished in one 4-minute run. The theory existed; only the <b>representation bridge</b> was missing, and that is local proof engineering, which agents do well.</p>
+    </div>
+</section>
+
+<section class="slide" data-min="76">
+  <h2>Paper 3's evidence, organised by failure mode</h2>
+  <table class="grid tight">
+    <tr><th>Case</th><th>Outcome</th><th>What made it hard</th><th>Failure mode</th></tr>
+    <tr><td>2-D/3-D 2nd-order stencils</td><td>Codex, ≈ 10 min, no sorry</td><td>nothing: theory in Mathlib</td><td>none</td></tr>
+    <tr><td>Mehrstellen 4th order</td><td>weakened to 1-D, then honest sorry; Aristotle ≈ 12 min</td><td>multivariable Taylor</td><td>statement drift</td></tr>
+    <tr><td>CG / PCG</td><td>8/11 lemmas; Aristotle the rest (≈ 6 h)</td><td>spectral and Chebyshev bounds</td><td>library gap</td></tr>
+    <tr><td>Stationary solvers</td><td>several soundness iterations</td><td>ℝ vs ℂ; misstated Reich</td><td>representation + statement</td></tr>
+    <tr><td>FP tree reduction</td><td>6 expert iterations</td><td>FLX vs FLT, missing algorithm, hypothesis smuggling</td><td>model drift + definition</td></tr>
+    <tr><td>SPIRAL rewrite</td><td>Codex, 4 min 18 s, no intervention</td><td>index conversion</td><td>none</td></tr>
+  </table>
+  <p class="small" style="margin-top:12px">Pattern: agents are strong at <b>proof</b> engineering when the theory exists, weak at <b>statement and definition</b> construction. The paper's remedy: experts supply semantic contracts (representations, assumptions, refinement relations).</p>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="80">
+  <h1>Part V<br>Synthesis</h1>
+</section>
+
+<section class="slide" data-min="80">
+  <h2>Three ways to make an unreliable generator safe</h2>
+  <div class="cols dense">
+    <div>
+      <ol>
+        <li><b>Perfect verifier, fixed statement</b> (Paper 2). Safety is free; quality is search.</li>
+        <li><b>Imperfect verifier, one-sided target, structure</b> (Paper 1). Safety is conditional on precision; errors in the safe direction are harmless.</li>
+        <li><b>Perfect verifier, unfixed statement</b> (Paper 3). The kernel guarantees the proof, the human guarantees the statement. Neither alone suffices.</li>
+      </ol>
+    </div>
+    <div>
+      <div class="box ok small"><b>Common principle</b>Localise trust: make the trusted component small (kernel, solver, edge check), keep the untrusted component outside the boundary, and make the interface mechanical (statement equality, axiom lists, residual formulas).</div>
+      <div class="box info small"><b>Recurring tool</b><code>#print axioms</code>, unsat cores, residues and sanity lemmas (∃ x, H x) are all <em>cheap audits</em>. Build them into every pipeline.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide discuss" data-min="83">
+  <h2>Research directions</h2>
+  <div class="cols dense">
+    <ul class="small">
+      <li>Measure LLM oracle precision with ground truth that does not come from the same model; calibrate acceptance thresholds for a target risk.</li>
+      <li>Combine Papers 1 and 3: generate several <em>statements</em> of a numerical theorem and use an Entailment Graph to bracket the intended one before any proof is attempted.</li>
+      <li>Statement-level drift detectors: compare a submitted theorem against a reference by entailment, flagging weakened conclusions or strengthened hypotheses.</li>
+    </ul>
+    <ul class="small">
+      <li>Floating-point libraries for Lean with FLT semantics, so that "the model" is a library choice rather than an agent's improvisation.</li>
+      <li>Version-robust proof styles: what makes a proof survive Lean upgrades? Paper 2's C term is an empirical handle.</li>
+      <li>Certified solver use: reconstruct cvc5 proofs for the edges of an Entailment Graph, removing the solver from the trust base.</li>
+    </ul>
+  </div>
+  <p class="small"><b>Discuss (5 min):</b> which of these could be a semester project? Each has a mini-project in <code>problems.md</code>.</p>
+</section>
+
+<section class="slide" data-min="87">
+  <h2>Summary and assignment</h2>
+  <div class="cols dense">
+    <ol>
+      <li>Lean's trusted base is kernel + axioms + statement (+ compiler under <code>native_decide</code>); each Paper 2 ban closes one hole.</li>
+      <li>Proof refactoring with a perfect verifier is monotone, anytime search; serving tricks buy samples.</li>
+      <li>Solvers are trusted components unless they emit checkable proofs; LLM oracles are noisy classifiers whose precision must be measured.</li>
+      <li>Floating-point and discretization theorems carry <b>model hypotheses</b> (FLX/FLT, regularity, ρ &lt; 1, SPD). Faithfulness lives in those hypotheses.</li>
+    </ol>
+    <div class="box ok"><b>Assignment</b>
+      Read Papers 2 and 3 in full.<br>
+      Problems P7–P12 and L6; choose one mini-project (M1–M5).<br>
+      Run <code>NumericsG.lean</code>; change <code>Aspd</code>'s off-diagonal to 0.4 and predict Jacobi's behaviour first.</div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide appendix" data-min="90">
+  <h2>A1. Proof of Higham's lemma</h2>
+  <div class="dense">
+    <div class="prf"><b>Proof.</b> Induction on n. Write ∏<sub>i≤n</sub>(1+δ<sub>i</sub>)<sup>ρ<sub>i</sub></sup> = (1 + θ<sub>n−1</sub>)(1 + δ<sub>n</sub>)<sup>ρ<sub>n</sub></sup>.
+      If ρ<sub>n</sub> = 1: θ<sub>n</sub> = θ<sub>n−1</sub> + δ<sub>n</sub> + θ<sub>n−1</sub>δ<sub>n</sub>, so |θ<sub>n</sub>| ≤ γ<sub>n−1</sub>(1 + u) + u = nu/(1 − (n−1)u) ≤ γ<sub>n</sub>.
+      <br>If ρ<sub>n</sub> = −1: 1/(1+δ) = 1 − δ/(1+δ) with |δ/(1+δ)| ≤ u/(1−u) = γ<sub>1</sub>, so |θ<sub>n</sub>| ≤ γ<sub>n−1</sub> + γ<sub>1</sub> + γ<sub>n−1</sub>γ<sub>1</sub> ≤ γ<sub>n</sub> by γ<sub>a</sub> + γ<sub>b</sub> + γ<sub>a</sub>γ<sub>b</sub> ≤ γ<sub>a+b</sub>.<span class="qed">∎</span></div>
+    <p class="small">The identity γ<sub>a</sub> + γ<sub>b</sub> + γ<sub>a</sub>γ<sub>b</sub> ≤ γ<sub>a+b</sub> is Problem P9. Formalizing this lemma over ℝ is a good first Mathlib exercise; Paper 3's difficulty was not this lemma but the <em>model</em> it is applied in.</p>
+  </div>
+</section>
+
+<section class="slide appendix" data-min="90">
+  <h2>A2. Heartbeats, determinism and versions</h2>
+  <div class="cols dense">
+    <ul class="small">
+      <li>A heartbeat counts small memory allocations in the elaborator (the <code>maxHeartbeats</code> option is in thousands; default 200000). It is deterministic, unlike wall-clock time, which is why Paper 2 scores it.</li>
+      <li>Kernel checking time is <em>not</em> what heartbeats mostly measure; elaboration (unification, type-class search, <code>simp</code>) dominates.</li>
+    </ul>
+    <ul class="small">
+      <li>Version drift: lemma names change, <code>simp</code> sets change, tactics gain or lose power. A proof that relies on <code>simp</code> finding a particular lemma is fragile; an explicit term is robust but long. L and C pull in different directions.</li>
+      <li>Paper 2 requires <em>all</em> listed versions for acceptance, which is a stronger requirement than maximising C.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide appendix" data-min="90">
+  <h2>A3. References</h2>
+  <ul class="xsmall">
+    <li>L. Milikić, G. Đurić, V. Kunčak. <em>Verified Proof Refactoring with Codex and Qwen.</em> arXiv 2611.31762, 2026.</li>
+    <li>M. Tekriwal et al. <em>AI-Assisted Auto-formalization for Trustworthy Scientific Computing.</em> arXiv 2611.31033, 2026.</li>
+    <li>L. de Moura, S. Ullrich. The Lean 4 theorem prover and programming language. CADE 2021. · <em>Theorem Proving in Lean 4</em>, chapters on axioms and computation.</li>
+    <li>N. J. Higham. <em>Accuracy and Stability of Numerical Algorithms</em>, 2nd ed. SIAM, 2002 (Ch. 2–4). · N. J. Higham, T. Mary. A new approach to probabilistic rounding error analysis. SISC 41, 2019.</li>
+    <li>S. Boldo, G. Melquiond. <em>Computer Arithmetic and Formal Proofs</em> (Flocq). ISTE, 2017.</li>
+    <li>Y. Saad. <em>Iterative Methods for Sparse Linear Systems</em>, 2nd ed. SIAM, 2003 (Ch. 4, 6). · R. S. Varga, <em>Matrix Iterative Analysis</em> (Ostrowski–Reich).</li>
+    <li>R. J. LeVeque. <em>Finite Difference Methods for Ordinary and Partial Differential Equations.</em> SIAM, 2007.</li>
+    <li>R. Nieuwenhuis, A. Oliveras, C. Tinelli. Solving SAT and SAT modulo theories. JACM 53, 2006. · G. Nelson, D. Oppen. Simplification by cooperating decision procedures. TOPLAS 1979.</li>
+    <li>Y. Ge, L. de Moura. Complete instantiation for quantified formulas in SMT. CAV 2009.</li>
+    <li>M. Chen et al. Evaluating large language models trained on code. 2021 (pass@k). · Y. Leviathan, M. Kalman, Y. Matias. Fast inference from transformers via speculative decoding. ICML 2023.</li>
+  </ul>
+</section>
+
+</div>
+<div id="notes-panel"></div>
+<script src="deck.js"></script>
+</body>
+</html>

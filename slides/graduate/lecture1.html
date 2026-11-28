@@ -1,0 +1,651 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specifications as a Lattice</title>
+<link rel="stylesheet" href="deck.css">
+</head>
+<body data-title="Graduate seminar · Lecture 1 of 2 · Specifications as a lattice">
+<div id="stage">
+
+<!-- ============================================================ -->
+<section class="slide title-slide" data-min="0">
+  <div class="kicker">Graduate seminar · Lecture 1 of 2 · 90 minutes</div>
+  <h1>Specifications as a lattice</h1>
+  <div class="sub">Entailment, adjunctions and certified selection of autoformalizations</div>
+  <p class="muted small">Notes: <code>graduate/lecture1-notes.md</code> · Lean: <code>prereq-lean/Prereq/Graduate/Algebra.lean</code>, <code>Frontier.lean</code> · SMT: <code>smt/eg_build.py</code> · Problems: <code>graduate/problems.md</code> P1–P6, L1–L5</p>
+</section>
+
+<section class="slide" data-min="1">
+  <h2>Goals of the two sessions</h2>
+  <div class="cols dense">
+    <div class="box info"><b>Lecture 1 (today): the specification layer</b>
+      I. Semantics, decidability, Lindenbaum–Tarski<br>
+      II. Heyting algebras and Galois connections<br>
+      III. Entailment Graphs and frontier search, with proofs<br>
+      IV. Structure vs statistics; reading the evaluation critically</div>
+    <div class="box ok"><b>Lecture 2: the trust base and finite precision</b>
+      I. What Lean's kernel certifies, and what it trusts<br>
+      II. Proof refactoring as verified search<br>
+      III. Decision procedures and LLM oracles<br>
+      IV. Numerical analysis for formalizers</div>
+  </div>
+  <p class="small">After today you should be able to <b>prove</b> Paper 1's soundness theorem, explain <b>exactly where classical logic is used</b>, and <b>audit</b> its empirical claims.</p>
+  <p class="cite">Paper 1: Acar &amp; Goldweber, <em>Safe Autoformalization: Sufficiency and Necessity with Entailment Graphs</em>, arXiv 2611.31571. All Lean on these slides compiles with core Lean 4.36.0 (no Mathlib).</p>
+</section>
+
+<section class="slide" data-min="3">
+  <h2>The problem, stated precisely</h2>
+  <div class="cols wide-left dense">
+    <div>
+      <ul>
+        <li>An NL statement <i>s</i> and an NL context <i>ctx</i>. Neither is available to a solver.</li>
+        <li>An LLM samples a pool <i>C</i> = {<i>c</i><sub>1</sub>, …, <i>c</i><sub>k</sub>} of formal candidates, generally <b>not</b> equivalent.</li>
+        <li>Select <i>c</i> ∈ <i>C</i> whose <b>role</b> is satisfied:
+          <ul>
+            <li>enforced guarantee: <i>c</i> ∧ ctx ⊨ <i>s</i> (sufficient)</li>
+            <li>relied-on assumption: <i>s</i> ∧ ctx ⊨ <i>c</i> (necessary)</li>
+          </ul></li>
+        <li>Equivalence to <i>s</i> is neither required nor checkable.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box warn"><b>The tension</b>"⊨ <i>s</i>" mentions an object no machine can read. Paper 1 confines it to <b>local</b> questions put to an LLM oracle, and proves that only one kind of oracle error is dangerous.</div>
+      <div class="box info small"><b>Analogy you know</b>Weakest preconditions, strongest postconditions, assume/guarantee contracts: correctness is <em>one-sided</em>, and the side depends on who relies on whom.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="5">
+  <h1>Part I<br>Semantics and decidability</h1>
+</section>
+
+<section class="slide" data-min="5">
+  <h2>⊨ versus ⊢, and the refutation trick</h2>
+  <div class="cols dense">
+    <div>
+      <div class="defn"><b>Definition.</b> Γ ⊨ φ iff every structure satisfying Γ satisfies φ. Γ ⊢ φ iff φ is derivable from Γ.</div>
+      <div class="thm"><b>Gödel (1930).</b> For first-order logic, Γ ⊢ φ ⟺ Γ ⊨ φ.</div>
+      <ul>
+        <li>Solvers decide ⊨ by <b>refutation</b>: Γ ⊨ φ iff Γ ∪ {¬φ} is unsatisfiable.</li>
+        <li>A <b>model</b> of Γ ∪ {¬φ} is a counterexample, and it is a certificate you can check.</li>
+        <li>An <code>unsat</code> answer is a certificate only if the solver emits a proof (Lecture 2).</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box info"><b>For Paper 1</b>Every edge of the graph and every residual check is a validity question <i>A</i> ⊨ <i>B</i>, answered as satisfiability of <i>A</i> ∧ ¬<i>B</i>.</div>
+      <div class="box warn"><b>But</b>Edge checks that mention the NL intent <i>s</i> can't be posed this way. They go to the LLM oracle, and that is where the guarantee becomes conditional.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="8">
+  <h2>The decidability landscape</h2>
+  <table class="grid tight">
+    <tr><th>Fragment</th><th>Validity / satisfiability</th><th>What a solver does</th></tr>
+    <tr><td>Propositional</td><td>SAT NP-complete; validity coNP-complete</td><td>CDCL; always terminates</td></tr>
+    <tr><td>QF theories: EUF, LIA, LRA, arrays, bit-vectors</td><td>decidable (mostly NP-complete combinations)</td><td>DPLL(<i>T</i>) + Nelson–Oppen</td></tr>
+    <tr><td>EPR / Bernays–Schönfinkel (∃*∀*, no functions)</td><td>decidable, NEXPTIME-complete</td><td>finite-model reasoning, MBQI is complete</td></tr>
+    <tr><td>Full first-order logic</td><td>validity r.e. but undecidable (Church, Turing 1936)</td><td>E-matching, MBQI: may return <code>unknown</code></td></tr>
+    <tr><td>Quantifiers + nonlinear integer arithmetic</td><td>undecidable already for ∃-sentences (Matiyasevich); full theory not r.e. (Gödel)</td><td>heuristics, timeouts</td></tr>
+  </table>
+  <div class="cols dense" style="margin-top:14px">
+    <div class="box info small"><b>Where Paper 1 lives</b>CloudFormation safety properties: quantification over resources and attributes, uninterpreted predicates. Mostly decidable fragments; the authors use cvc5.</div>
+    <div class="box warn small"><b>Where it breaks</b>When the <em>context</em> is only NL, the residue can't be decided: 7 of the 20 hard cases. Keep this number for Part IV.</div>
+  </div>
+</section>
+
+<section class="slide" data-min="11">
+  <h2>The Lindenbaum–Tarski algebra</h2>
+  <div class="cols dense">
+    <div>
+      <ul>
+        <li>Quotient formulas by φ ≡ ψ (mutual entailment). Order the classes by [φ] ≤ [ψ] iff φ ⊨ ψ.</li>
+        <li>Classical logic: a <b>Boolean algebra</b> with ∧ = meet, ∨ = join, ⊥ = False, ⊤ = True.</li>
+        <li>Intuitionistic logic: a <b>Heyting algebra</b>. Implication exists, complement may not.</li>
+        <li>An Entailment Graph is the finite sub-poset spanned by the pool, plus ⊥ and ⊤.
+          <ul><li>It is <b>not</b> closed under ∧, ∨: the pool's "lattice" is borrowed from the ambient algebra.</li></ul></li>
+      </ul>
+    </div>
+    <div>
+      <div class="box ok"><b>Convention for today</b>States σ, formulas <code>σ → Prop</code>, and <code>u ⊑ v := ∀ x, u x → v x</code>. Strong = small = few models.</div>
+      <pre class="lean xs">
+def Entails (u v : σ → Prop) : Prop := ∀ x, u x → v x
+scoped infix:50 " ⊑ " => Entails
+</pre>
+      <p class="xsmall muted">Semantic, not syntactic: decidability questions are pushed into the solver, so the Lean model can be fully general.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="13">
+  <h1>Part II<br>Heyting algebras and Galois connections</h1>
+</section>
+
+<section class="slide" data-min="13">
+  <h2>Heyting, co-Heyting, Boolean</h2>
+  <div class="cols dense">
+    <div>
+      <div class="defn"><b>Heyting algebra.</b> A bounded lattice with ⇒ such that<br><span class="math">c ∧ a ≤ b ⟺ c ≤ (a ⇒ b)</span>.<br>Pseudo-complement ¬a := a ⇒ ⊥.</div>
+      <div class="defn"><b>co-Heyting algebra.</b> A bounded lattice with ∖ such that<br><span class="math">a ∖ b ≤ d ⟺ a ≤ b ∨ d</span>.</div>
+      <div class="defn"><b>Boolean algebra.</b> Both, with ¬¬a = a; equivalently a ∨ ¬a = ⊤. Then a ∖ b = a ∧ ¬b.</div>
+    </div>
+    <div>
+      <ul class="small">
+        <li>Every Heyting algebra is distributive; every finite distributive lattice is <b>both</b> Heyting and co-Heyting (bi-Heyting).</li>
+        <li>Open sets of a topological space: Heyting. Closed sets: co-Heyting.</li>
+        <li>The subtle point for Paper 1: the co-residual is written <span class="math">v ∧ ¬u</span>. That formula equals <span class="math">v ∖ u</span> only in a <b>Boolean</b> algebra.</li>
+      </ul>
+      <div class="box warn small"><b>Exam question</b>Why not "just use ∖"? In a finite bi-Heyting algebra you could. But Paper 1 states the check with ¬ and ∧, and Problem L3 shows that Theorem 7 in that form already implies excluded middle.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="17">
+  <h2>Galois connections</h2>
+  <div class="cols dense">
+    <div class="defn"><b>Definition.</b> Monotone maps <i>l</i> : A → B, <i>u</i> : B → A between preorders with<br><span class="math">l a ≤ b ⟺ a ≤ u b</span>. Write <i>l</i> ⊣ <i>u</i>.</div>
+    <ul class="small">
+      <li>unit a ≤ u(l a); counit l(u b) ≤ b; <i>l</i> preserves joins, <i>u</i> meets</li>
+      <li>in a poset each adjoint determines the other; <i>u</i> ∘ <i>l</i> is a closure operator</li>
+    </ul>
+  </div>
+    <div>
+      <pre class="lean xs">
+def GaloisConnection {α β : Type} (leA : α → α → Prop) (leB : β → β → Prop)
+    (l : α → β) (u : β → α) : Prop :=
+  ∀ a b, leB (l a) b ↔ leA a (u b)
+
+/-- The left adjoint is monotone. -/
+theorem GaloisConnection.monotone_l (gc : GaloisConnection leA leB l u)
+    (reflB : ∀ b, leB b b) (transA : ∀ x y z, leA x y → leA y z → leA x z)
+    {a a' : α} (h : leA a a') : leB (l a) (l a') :=
+  (gc a (l a')).mpr (transA _ _ _ h (gc.unit reflB a'))
+</pre>
+      <p class="xsmall muted">Stated for raw relations, so no order-theory library is needed. Problems L1–L2 ask for <i>u</i> monotone and <i>l</i>∘<i>u</i>∘<i>l</i> = <i>l</i>.</p>
+    </div>
+</section>
+
+<section class="slide" data-min="21">
+  <h2>Residual and co-residual are adjoints</h2>
+  <div class="cols dense">
+    <div>
+      <div class="thm"><b>Residual.</b> (· ∧ v) ⊣ (v ⇒ ·). On an edge u ≤ v, <span class="math">v ⇒ u</span> is the <b>weakest</b> r with <span class="math">v ∧ r ≡ u</span>.</div>
+      <div class="prf"><b>Proof.</b> v ∧ (v ⇒ u) = v ∧ u = u since u ≤ v. If v ∧ r ≤ u then r ≤ v ⇒ u by the adjunction.<span class="qed">∎</span></div>
+      <div class="thm"><b>Co-residual.</b> (· ∖ u) ⊣ (u ∨ ·). On an edge u ≤ v, <span class="math">v ∖ u</span> is the <b>strongest</b> d with <span class="math">u ∨ d ≡ v</span>.</div>
+      <div class="prf"><b>Proof.</b> Dual. In a Boolean algebra v ∖ u = v ∧ ¬u.<span class="qed">∎</span></div>
+    </div>
+    <div>
+      <ul class="small">
+        <li><b>Residual</b> = what you must <em>add</em> to the weaker candidate to recover the stronger one. Used by the <b>upward</b> (necessary) search.</li>
+        <li><b>Co-residual</b> = what the weaker candidate <em>admits beyond</em> the stronger one. Used by the <b>downward</b> (sufficient) search.</li>
+        <li>"Tightest question": by the adjunction, the edge check asks about exactly the difference between two neighbours, and nothing else.</li>
+      </ul>
+      <div class="box ok small"><b>Payment example</b>Edge TLS_JWT → TLS. Residual: TLS ⇒ TLS_JWT ≡ "JWT". Co-residual: TLS ∧ ¬TLS_JWT ≡ "mTLS without JWT".</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="25">
+  <h2>In Lean: where the axioms enter</h2>
+  <pre class="lean xs">
+/-- Residual adjunction: `(· ∧ v) ⊣ (v ⇒ ·)`. Intuitionistic. -/
+theorem residual_gc (v : σ → Prop) :
+    GaloisConnection Entails Entails (fun r x => r x ∧ v x) (fun w x => v x → w x) :=
+  fun _ _ => ⟨fun h x hr hv => h x ⟨hr, hv⟩, fun h x ⟨hr, hv⟩ => h x hr hv⟩
+
+/-- Co-residual adjunction: `(· ∧ ¬u) ⊣ (u ∨ ·)`. Classical. -/
+theorem coresidual_gc (u : σ → Prop) :
+    GaloisConnection Entails Entails (fun v x => v x ∧ ¬ u x) (fun d x => u x ∨ d x) := by
+</pre>
+  <div class="cols">
+    <div>
+      <div class="goal"><span class="lbl">#print axioms residual_weakest</span>does not depend on any axioms</div>
+      <div class="goal"><span class="lbl">#print axioms coresidual_restores</span>[propext, Classical.choice, Quot.sound]</div>
+    </div>
+    <p class="small">The residual side is pure currying. The co-residual side needs <code>Classical.em (u x)</code> to split a state of <i>v</i> into "in <i>u</i>" or "in <i>v</i> ∧ ¬<i>u</i>". Is that use essential? Next slide.</p>
+  </div>
+</section>
+
+<section class="slide" data-min="28">
+  <h2>The co-residual decomposition <em>is</em> excluded middle</h2>
+  <div class="cols" style="grid-template-columns: 1.95fr 1fr">
+    <pre class="lean xs">
+theorem coresidual_decomp_iff_em :
+    (∀ u v : Prop, (u → v) → (v ↔ u ∨ (v ∧ ¬ u))) ↔ (∀ p : Prop, p ∨ ¬ p) := by
+  constructor
+  · intro h p
+    have := (h p True (fun _ => trivial)).mp trivial
+    cases this with
+    | inl hp => exact Or.inl hp
+    | inr h' => exact Or.inr h'.2
+  · intro em u v huv
+    constructor
+    · intro hv
+      cases em u with
+      | inl hu  => exact Or.inl hu
+      | inr hnu => exact Or.inr ⟨hv, hnu⟩
+    · intro h
+      cases h with
+      | inl hu => exact huv hu
+      | inr h  => exact h.1
+</pre>
+    <div class="dense">
+      <div class="goal"><span class="lbl">#print axioms coresidual_decomp_iff_em</span>does not depend on any axioms</div>
+      <p>Instantiate <i>u</i> := p, <i>v</i> := True. The equivalence itself is constructive, so it is an honest <b>reverse-mathematics</b> statement.</p>
+      <p class="small">Problem L3: the same holds for Paper 1's Theorem 7 (edge sufficiency). So the downward search is classical <em>in principle</em>, not by accident of proof.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="31">
+  <h2>A three-element counterexample</h2>
+  <div class="cols" style="grid-template-columns: 220px 1fr; align-items:center">
+    <div>
+      <svg viewBox="0 0 300 300" width="190" height="190" aria-label="three-element chain">
+        <line class="edge" x1="150" y1="60" x2="150" y2="130"/>
+        <line class="edge" x1="150" y1="170" x2="150" y2="240"/>
+        <circle class="node" cx="150" cy="40" r="22"/><text x="150" y="47" text-anchor="middle" font-size="20">⊤</text>
+        <circle class="node suf" cx="150" cy="150" r="22"/><text x="150" y="157" text-anchor="middle" font-size="20">½</text>
+        <circle class="node" cx="150" cy="260" r="22"/><text x="150" y="267" text-anchor="middle" font-size="20">⊥</text>
+      </svg>
+    </div>
+    <div class="dense">
+      <p>The chain ⊥ &lt; ½ &lt; ⊤ is a Heyting algebra (finite and distributive) with ¬½ = ⊥.</p>
+      <p>Edge u = ½ ≤ v = ⊤: the formula v ∧ ¬u = ⊥, so u ∨ (v ∧ ¬u) = ½ ≠ ⊤. The residual is fine: v ∧ (v ⇒ u) = ½ = u.</p>
+      <p class="small">The co-Heyting difference ⊤ ∖ ½ = ⊤ does restore v, but it is not v ∧ ¬u.</p>
+    </div>
+  </div>
+  <pre class="lean xs">
+theorem no_em : sup mid (neg mid) = mid := by decide
+theorem coresidual_formula_fails : sup mid (inf top (neg mid)) = mid := by decide
+theorem residual_formula_works : inf top (himp top mid) = mid := by decide
+theorem sdiff_vs_formula : sdiff top mid = top ∧ inf top (neg mid) = bot := by decide
+</pre>
+  <p class="xsmall muted">From <code>Algebra.lean</code>, where <code>heyting_adjunction</code> and <code>coheyting_adjunction</code> also check both adjunctions on all 27 triples by <code>decide</code>.</p>
+</section>
+
+<section class="slide" data-min="34">
+  <h2>The same shape in program logic</h2>
+  <div class="cols dense">
+    <div>
+      <ul>
+        <li>For a command <i>c</i> with relational semantics: <span class="math">sp(c, P) ⊨ Q ⟺ P ⊨ wlp(c, Q)</span>. So sp(c, ·) ⊣ wlp(c, ·).</li>
+        <li>Hoare triple {P} c {Q} holds iff either side holds.</li>
+        <li>Assume/guarantee contracts (A, G): a component may <b>rely</b> on A and must <b>ensure</b> G. Refinement weakens A and strengthens G.</li>
+      </ul>
+    </div>
+    <div>
+      <table class="grid tight">
+        <tr><th>Role</th><th>Must be</th><th>Too weak</th><th>Too strong</th></tr>
+        <tr><td>enforced guarantee</td><td>sufficient</td><td><b>unsafe</b></td><td>over-restrictive</td></tr>
+        <tr><td>relied-on assumption</td><td>necessary</td><td>useless</td><td><b>unsafe</b></td></tr>
+        <tr><td>precondition you check</td><td>sufficient</td><td><b>unsafe</b></td><td>rejects valid input</td></tr>
+      </table>
+      <p class="small">Paper 1's "safe" = right on the role's side. The role is metadata the selector must be given, which statistical selectors ignore.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="36">
+  <h1>Part III<br>Entailment Graphs and frontier search</h1>
+</section>
+
+<section class="slide" data-min="36">
+  <h2>Definitions</h2>
+  <div class="cols dense">
+    <div>
+      <div class="defn"><b>Entailment Graph.</b> Vertices: <i>C</i>/≡ ∪ {⊥, ⊤}. Edge u → v iff u ⊨ v and v ⊭ u. Transitively closed; ⊥ is a universal root, ⊤ a universal sink. <b>Independent of s and ctx.</b></div>
+      <div class="defn"><b>Frontiers.</b> Suf(s, ctx) = {c : c ∧ ctx ⊨ s} is a <b>down-set</b>; Nec(s, ctx) = {c : s ∧ ctx ⊨ c} an <b>up-set</b>.<br>F↓ = max Suf, F↑ = min Nec (antichains).</div>
+    </div>
+    <div>
+      <svg viewBox="0 0 520 300" width="500" height="290" aria-label="entailment graph">
+        <line class="edge" x1="260" y1="30" x2="150" y2="85"/><line class="edge" x1="260" y1="30" x2="370" y2="85"/>
+        <line class="edge" x1="150" y1="115" x2="260" y2="165"/><line class="edge" x1="370" y1="115" x2="260" y2="165"/>
+        <line class="edge" x1="260" y1="195" x2="260" y2="225"/><line class="edge" x1="260" y1="255" x2="260" y2="275"/>
+        <rect class="node" x="235" y="8" width="50" height="26" rx="6"/><text x="260" y="27" text-anchor="middle" font-size="15">⊥</text>
+        <rect class="node suf" x="85" y="85" width="130" height="30" rx="6"/><text x="150" y="106" text-anchor="middle" font-size="15">TLS_JWT</text>
+        <rect class="node suf" x="305" y="85" width="130" height="30" rx="6"/><text x="370" y="106" text-anchor="middle" font-size="15">TLS_IP</text>
+        <rect class="node nec" x="205" y="165" width="110" height="30" rx="6"/><text x="260" y="186" text-anchor="middle" font-size="15">TLS</text>
+        <rect class="node" x="215" y="225" width="90" height="30" rx="6"/><text x="260" y="246" text-anchor="middle" font-size="15">ANY</text>
+        <text x="260" y="293" text-anchor="middle" font-size="15">⊤</text>
+        <text x="20" y="150" font-size="14" fill="var(--warn)">F↓ (defence in depth)</text>
+        <text x="330" y="186" font-size="14">F↑</text>
+      </svg>
+      <p class="xsmall muted">Hasse diagram (transitive reduction) of the running example; strong at the top.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="40">
+  <h2>The local edge checks (Theorems 7 and 8)</h2>
+  <div class="cols dense">
+    <div>
+      <div class="thm"><b>Thm 7 (sufficiency).</b> If u ≤ v and u ∧ ctx ⊨ s, then<br>v ∧ ctx ⊨ s ⟺ (v ∧ ¬u) ∧ ctx ⊨ s.</div>
+      <div class="thm"><b>Thm 8 (necessity).</b> If u ≤ v and s ∧ ctx ⊨ v, then<br>s ∧ ctx ⊨ u ⟺ s ∧ ctx ⊨ (v ⇒ u).</div>
+      <div class="prf"><b>Proof.</b> 7: split a model of v by em(u); use the hypothesis on the u side. 8: modus ponens with the hypothesis.<span class="qed">∎</span></div>
+    </div>
+    <div>
+      <ul class="small">
+        <li><b>Lemma 6 (relativisation).</b> Residuals computed in the ambient algebra remain correct relative to ctx: (v ⇒ u) ∧ ctx and (v ∧ ¬u) ∧ ctx are the residuals in the algebra below ctx. So <b>one graph serves every context</b>.</li>
+        <li>The edge hypothesis u ≤ v is not used in the proofs (see <code>Logic.lean</code>). It matters for <em>which</em> questions the search asks, not for their correctness.</li>
+        <li>Thm 7 is equivalent to excluded middle (Problem L3); Thm 8 is intuitionistic.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="44">
+  <h2>The searches and the oracle contract</h2>
+  <div class="cols dense">
+    <div>
+      <pre class="shell xs">
+DOWN(s, ctx):                      UP(s, ctx):
+  R := {⊥}                            R := {⊤}
+  while some edge u→v, u∈R, v∉R       while some edge u→v, v∈R, u∉R
+        with ORACLE((v∧¬u)∧ctx ⊨ s):        with ORACLE(s∧ctx ⊨ (v⇒u)):
+    R := R ∪ {v}                        R := R ∪ {u}
+  return max R                        return min R
+</pre>
+      <div class="defn"><b>Oracle.</b> Any relation acc(u, v) on edges.<br><b>Sound:</b> acc(u, v) ⇒ the check holds.<br><b>Complete:</b> the check holds ⇒ acc(u, v).</div>
+    </div>
+    <div>
+      <ul class="small">
+        <li>The LLM <em>is</em> the oracle: it sees the NL statement, the NL context and the residual formula.</li>
+        <li>The solver builds the graph and the residuals; it never needs to read the NL text.</li>
+        <li>Oracle calls: at most one per Hasse edge per direction, plus one per seed (8 in the demo).</li>
+        <li>We model the reachable set inductively, which avoids reasoning about a loop.</li>
+      </ul>
+      <pre class="lean xs">
+inductive Down : ι → Prop
+  | root : Down G.bot
+  | step {u v : ι} : Down u → G.edge u v → acc u v → Down v
+</pre>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="48">
+  <h2>Theorem 23 (safety) and its proof</h2>
+  <pre class="lean xs">
+def SoundDown : Prop :=
+  ∀ u v, G.edge u v → acc u v → (fun x => (G.cand v x ∧ ¬ G.cand u x) ∧ ctx x) ⊑ s
+
+theorem down_sound (hs : SoundDown G acc s ctx) {v : ι} (hv : Down G acc v) :
+    (fun x => G.cand v x ∧ ctx x) ⊑ s := by
+  induction hv with
+  | root => intro x ⟨hb, _⟩; exact absurd hb (G.bot_spec x)
+  | @step u v _ he ha ih =>
+    intro x ⟨hvx, hc⟩
+    cases Classical.em (G.cand u x) with
+    | inl hu  => exact ih x ⟨hu, hc⟩
+    | inr hnu => exact hs u v he ha x ⟨⟨hvx, hnu⟩, hc⟩
+</pre>
+  <div class="cols dense">
+    <p class="small"><b>Invariant:</b> every reached node is sufficient. Base case: ⊥ is vacuously sufficient. Step: Theorem 7 applied pointwise.</p>
+    <div class="box ok small"><b>Note what is <em>not</em> assumed</b>Nothing about the pool. A bad pool makes F↓ low (slack), never unsafe. The only hypothesis is oracle soundness <em>on accepted edges</em>.</div>
+  </div>
+</section>
+
+<section class="slide" data-min="52">
+  <h2>The upward search is intuitionistic</h2>
+    <pre class="lean xs">
+def SoundUp : Prop :=
+  ∀ u v, G.edge u v → acc u v → (fun x => s x ∧ ctx x) ⊑ (fun x => G.cand v x → G.cand u x)
+
+theorem up_sound (hs : SoundUp G acc s ctx) {u : ι} (hu : Up G acc u) :
+    (fun x => s x ∧ ctx x) ⊑ G.cand u := by
+  induction hu with
+  | root => intro x _; exact G.top_spec x
+  | @step u v _ he ha ih => intro x hsx; exact hs u v he ha x hsx (ih x hsx)
+</pre>
+  <div class="cols">
+      <div class="goal"><span class="lbl">#print axioms down_sound</span>[propext, Classical.choice, Quot.sound]</div>
+      <div class="goal"><span class="lbl">#print axioms up_sound</span>does not depend on any axioms</div>
+  </div>
+  <p class="small">This is Paper 1's remark that "the upward search is intuitionistically sound and the downward search needs Boolean complementation", now as two <code>#print axioms</code> lines. Their Lean development is over an arbitrary Boolean algebra; ours is over <code>σ → Prop</code>.</p>
+</section>
+
+<section class="slide" data-min="55">
+  <h2>Asymmetric error, and tightness</h2>
+  <pre class="lean xs">
+theorem sound_of_fewer {acc' : ι → ι → Prop} (sub : ∀ u v, acc' u v → acc u v)
+    (hs : SoundDown G acc s ctx) : SoundDown G acc' s ctx :=
+  fun u v he ha => hs u v he (sub u v ha)
+
+theorem reject_all_sound : SoundDown G (fun _ _ => False) s ctx :=
+  fun _ _ _ ha => ha.elim
+</pre>
+  <div class="cols dense">
+    <div>
+      <p class="small">Safety needs <b>precision</b> of the oracle, not recall. False rejections cost tightness only.</p>
+      <div class="thm"><b>Thm 24 (tightness).</b> A sound and complete oracle yields F↓ = max Suf and F↑ = min Nec.</div>
+      <p class="small">Our <code>down_complete</code> proves the reachability half using only the edge ⊥ → v, which exists because the graph is transitively closed.</p>
+    </div>
+    <div>
+      <div class="box warn small"><b>So why have a graph at all?</b>The check on ⊥ → v is "does v ∧ ctx ⊨ s?", the <em>whole</em> question. On a Hasse edge the oracle judges only the small difference v ∧ ¬u. The ablation (flat filter, same oracle, no graph) has 5/20 unsafe picks and rejects everything in 6 more: evidence that the <b>graph's local questions</b>, not oracle access alone, deliver safety.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="59">
+  <h2>The ambiguity residue</h2>
+  <div class="cols dense">
+    <div>
+      <div class="defn"><b>Residue.</b> Amb := (⋀F↑) ∧ ¬(⋁F↓) ∧ ctx. The statement is <b>ambiguous</b> w.r.t. the pool iff Amb is satisfiable.</div>
+      <pre class="lean xs">
+theorem decided_outside_residue (Fd Fu : List ι)
+    (hd : ∀ v ∈ Fd, (fun x => G.cand v x ∧ ctx x) ⊑ s)
+    (hu : ∀ u ∈ Fu, (fun x => s x ∧ ctx x) ⊑ G.cand u)
+    {x : σ} (hc : ctx x) (hn : ¬ Amb G ctx Fd Fu x) :
+    s x ↔ ∃ v ∈ Fd, G.cand v x := by
+</pre>
+    </div>
+    <div>
+      <ul class="small">
+        <li>Read: <b>outside the residue, the frontiers determine s</b>. Inside it, the pool cannot tell.</li>
+        <li>So Amb is a <em>formula</em>, not a score: its models are the questions to ask a human.</li>
+        <li>Monotone: more candidates or a stronger ctx can only shrink Amb (Problem L5, P4).</li>
+        <li>Compare semantic entropy: a number with no direction and no witness.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="63">
+  <h2>Demo: building the graph with Z3</h2>
+  <div class="cols wide-right">
+    <div class="dense">
+      <p class="small"><code>smt/eg_build.py</code> declares an uninterpreted sort of requests and four first-order candidates, e.g.</p>
+      <pre class="shell xs">
+TLS_JWT = ∀r. P(r) → mtls(r)  ∧  ∀r. P(r) → jwt(r)
+</pre>
+      <p class="small">It checks all ordered pairs, takes the transitive reduction, then runs both searches with the <b>solver as oracle</b> against a formal stand-in for the intent:</p>
+      <pre class="shell xs">
+intent = ∀r. P(r) → mtls(r) ∧ (jwt(r) ∨ ip(r))
+</pre>
+    </div>
+    <pre class="shell xs">
+strict edges : [('TLS', 'ANY'), ('TLS_IP', 'ANY'), ('TLS_IP', 'TLS'),
+                ('TLS_JWT', 'ANY'), ('TLS_JWT', 'TLS')]
+Hasse edges  : [('TLS', 'ANY'), ('TLS_IP', 'TLS'), ('TLS_JWT', 'TLS')]
+solver calls to build the graph: 17
+sufficient frontier F_down: ['TLS_IP', 'TLS_JWT']
+necessary frontier  F_up  : ['TLS']
+oracle calls for both searches: 8
+Amb                 : sat
+Amb and intent      : sat
+Amb and not intent  : sat
+</pre>
+  </div>
+</section>
+
+<section class="slide" data-min="67">
+  <h2>The first-order twist</h2>
+  <div class="cols dense">
+    <div>
+      <p>Z3's model of Amb ∧ intent has <b>two</b> requests:</p>
+      <pre class="shell xs">
+Req!val!1 {'P': True, 'mtls': True, 'jwt': False, 'ip': True}
+Req!val!0 {'P': True, 'mtls': True, 'jwt': True, 'ip': False}
+</pre>
+      <ul class="small">
+        <li>Each request has <em>a</em> second layer, so the intent holds; neither ∀JWT nor ∀IP holds.</li>
+        <li>Propositionally (one request) the intent ≡ TLS_JWT ∨ TLS_IP and Amb would be unsatisfiable. In FO, ∀(a ∨ b) ⊭ ∀a ∨ ∀b.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box info small"><b>Theorem 29 (exact recovery under coverage)</b>If the intent is a flat disjunction of candidates, the downward search recovers it exactly. Here it is not, so F↓ is strictly below the intent, and the residue <em>correctly</em> reports it.</div>
+      <div class="box warn small"><b>Lesson for formalizers</b>The one-request, propositional picture is a good intuition pump but not the semantics. Always ask what the universe of discourse is.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="70">
+  <h1>Part IV<br>Structure versus statistics</h1>
+</section>
+
+<section class="slide" data-min="70">
+  <h2>The statistical baselines</h2>
+  <div class="cols dense">
+    <div>
+      <ul>
+        <li><b>Majority vote / self-consistency</b> (Wang et al. 2023): cluster samples by solver-checked equivalence, return the largest cluster.</li>
+        <li><b>Semantic entropy</b> (Kuhn, Gal, Farquhar 2023): <span class="math">H = −Σ<sub>C</sub> p(C) log p(C)</span> over meaning clusters; high H flags uncertainty.</li>
+        <li><b>Universal Self-Consistency</b> (Chen et al. 2023): ask the LLM which sample is most consistent with the others.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box warn"><b>Why none can be safe by construction</b>All three are invariant under reversing the order. A selector that ignores the role cannot know which side of <i>s</i> it must land on. Frequency is evidence about the <em>sampler</em>, not about <i>s</i>.</div>
+      <p class="small">Case study (API Gateway logging): the largest cluster reads "if there are methods, they log", which a stage with zero methods satisfies. The residue is ¬M: "is a stage with no methods compliant?"</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="74">
+  <h2>The reported results</h2>
+  <table class="grid">
+    <tr><th>Selector (20 non-trivial properties)</th><th class="c">Matches reference</th><th class="c">Safe, conservative</th><th class="c">Unsafe</th></tr>
+    <tr><td><b>EG frontier</b></td><td class="c"><b>18</b></td><td class="c">2</td><td class="c"><b>0</b></td></tr>
+    <tr><td>Majority vote</td><td class="c">8</td><td class="c">7</td><td class="c">5</td></tr>
+    <tr><td>USC</td><td class="c">10</td><td class="c">8</td><td class="c">2</td></tr>
+    <tr><td>Flat filter (same oracle, no graph)</td><td class="c">6</td><td class="c">3</td><td class="c">5 (+6 reject all)</td></tr>
+  </table>
+  <ul class="small" style="margin-top:14px">
+    <li>64 expert-adjudicated CloudFormation properties; 44 have all candidates equivalent. Claude Opus 4.6 generates and judges.</li>
+    <li>Scale study: 152 statements; MV and USC pick something weaker than F↓ in 23.7% and 22.4%. EG safe on ≥ 149/152 after a hand audit.</li>
+  </ul>
+</section>
+
+<section class="slide discuss" data-min="77">
+  <h2>Reading the evaluation critically</h2>
+  <div class="cols dense">
+    <div>
+      <ul>
+        <li><b>0/20 unsafe</b>: the 95% Wilson upper bound is <b>16%</b>. MV's 5/20 has CI [11%, 47%]. The separation is real but the sample is small.</li>
+        <li><b>Oracle precision</b>: 22 of 23 decided acceptances hold: 96%, CI [79%, 99%]. 7 more could not be decided by the solver.</li>
+        <li><b>Correlated errors</b>: the same model writes candidates and judges edges. A systematic misreading of <i>s</i> can pass both.</li>
+      </ul>
+    </div>
+    <div>
+      <ul>
+        <li><b>Seeding</b>: the implementation starts at minimal/maximal candidates without an oracle check (stated as a limitation).</li>
+        <li><b>Reference</b>: "matches reference" depends on expert adjudication, itself an NL judgement.</li>
+        <li><b>What is proved vs measured</b>: the theorem is unconditional given soundness; soundness is an <em>empirical</em> property of the LLM.</li>
+      </ul>
+      <p class="small"><b>Discuss (5 min):</b> design an experiment that measures oracle soundness <em>independently</em> of the generator.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="82">
+  <h2>Adjacent literature worth knowing</h2>
+  <div class="cols dense">
+    <div>
+      <ul class="small">
+        <li><b>Version spaces</b> (Mitchell 1982): candidate elimination keeps a most-specific boundary S and a most-general G. F↓/F↑ play the same bracketing role; the residue is the disagreement region.</li>
+        <li><b>Vacuity detection</b> in model checking (Beer et al. 1997; Kupferman &amp; Vardi): a property is vacuous if a subformula can be replaced without changing the verdict.</li>
+        <li><b>Specification mining and repair</b>: weakest assumptions for compositional verification (learning-based assume/guarantee).</li>
+      </ul>
+    </div>
+    <div>
+      <ul class="small">
+        <li><b>Autoformalization</b> benchmarks and back-translation checks; equivalence-based clustering of formal outputs.</li>
+        <li><b>Abstract interpretation</b>: Galois connections between concrete and abstract domains (Cousot &amp; Cousot 1977), the same algebra as today.</li>
+        <li><b>Active learning / clarifying questions</b>: choosing a model of Amb that splits the remaining hypotheses best.</li>
+      </ul>
+      <div class="box info small"><b>Research question</b>Pick the model of Amb to show the user so that <em>one</em> answer shrinks the residue the most. Is this NP-hard for propositional pools? (Problem P6.)</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="86">
+  <h2>Summary and assignment</h2>
+  <div class="cols dense">
+    <ol>
+      <li>Entailment orders formulas; solvers decide it by refutation, within decidability limits.</li>
+      <li>Residual ⊣ and co-residual ⊣ are Galois connections. The co-residual formula v ∧ ¬u is classical, and <b>equivalent to excluded middle</b>.</li>
+      <li>Frontier search is safe given a <b>sound</b> oracle, by induction on reachability. Completeness buys tightness only.</li>
+      <li>The residue is exactly where the pool cannot decide s; in FO it can be richer than intuition suggests.</li>
+      <li>Statistical selectors are direction-blind; the evaluation supports the theory but with wide intervals.</li>
+    </ol>
+    <div class="box ok"><b>Before Lecture 2</b>
+      Read Paper 1 in full; skim Paper 2 §§1–4.<br>
+      Problems P1–P6 (pen and paper) and L1–L5 (Lean) in <code>graduate/problems.md</code>.<br>
+      Run <code>smt/eg_build.py</code>; add a fifth candidate and predict the new frontiers before running it.</div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide appendix" data-min="90">
+  <h2>A1. Lemma 6: one graph for every context</h2>
+  <div class="dense">
+    <p>Fix ctx. In the Boolean algebra ↓ctx = {a : a ≤ ctx}, meets and joins are inherited, the top is ctx, and the relative complement is ctx ∧ ¬a.</p>
+    <div class="thm"><b>Claim.</b> For u ≤ v: the residual of (u ∧ ctx) ≤ (v ∧ ctx) in ↓ctx is (v ⇒ u) ∧ ctx, and the co-residual is (v ∧ ¬u) ∧ ctx.</div>
+    <div class="prf"><b>Proof.</b> Relative implication in ↓ctx is a ↦ ctx ∧ (a ⇒ b). Then ctx ∧ ((v ∧ ctx) ⇒ (u ∧ ctx)) = ctx ∧ (v ⇒ u) by distributivity and ctx ∧ (ctx ⇒ x) = ctx ∧ x. The co-residual is dual.<span class="qed">∎</span></div>
+    <p class="small">Consequence: the graph and its residuals are computed once, offline; only the oracle's checks mention ctx. That is what makes the approach cheap at scale (152 statements).</p>
+  </div>
+</section>
+
+<section class="slide appendix" data-min="90">
+  <h2>A2. Costs</h2>
+  <div class="cols dense">
+    <ul class="small">
+      <li>Clustering and graph building: O(k²) solver validity checks for k samples (17 calls for 4 candidates in the demo: 12 ordered pairs, plus reverse checks to confirm strictness).</li>
+      <li>Transitive reduction: O(k³) by brute force, or O(k<sup>ω</sup>) via matrix multiplication. Negligible next to solver time.</li>
+      <li>Searches: at most one oracle call per Hasse edge per direction (8 calls in the demo). The LLM is the expensive part.</li>
+    </ul>
+    <ul class="small">
+      <li>Each oracle prompt contains: the NL statement, the NL context, and one residual formula rendered back to NL or shown formally.</li>
+      <li>Each frontier is an antichain, so its size is at most the width of the poset. With k ≈ 10 samples and ≈ 4 clusters, both are tiny.</li>
+      <li>Open: what if k is large and the oracle is expensive? Binary search along chains, or bandit-style edge selection.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide appendix" data-min="90">
+  <h2>A3. References</h2>
+  <ul class="xsmall">
+    <li>U. A. Acar, E. Goldweber. <em>Safe Autoformalization: Sufficiency and Necessity with Entailment Graphs.</em> arXiv 2611.31571, 2026.</li>
+    <li>B. A. Davey, H. A. Priestley. <em>Introduction to Lattices and Order</em>, 2nd ed. Cambridge, 2002. Chapters 7 (Galois connections) and 2–4 (lattices, distributivity).</li>
+    <li>S. Mac Lane, I. Moerdijk. <em>Sheaves in Geometry and Logic</em>, §I.8 (Heyting algebras). Springer, 1992.</li>
+    <li>A. R. Bradley, Z. Manna. <em>The Calculus of Computation.</em> Springer, 2007 (decision procedures, EUF, Nelson–Oppen).</li>
+    <li>D. Kroening, O. Strichman. <em>Decision Procedures</em>, 2nd ed. Springer, 2016.</li>
+    <li>X. Wang et al. Self-consistency improves chain of thought reasoning. ICLR 2023. · X. Chen et al. Universal self-consistency for LLM generation. 2023.</li>
+    <li>L. Kuhn, Y. Gal, S. Farquhar. Semantic uncertainty. ICLR 2023.</li>
+    <li>T. M. Mitchell. Generalization as search. <em>Artificial Intelligence</em> 18, 1982.</li>
+    <li>I. Beer, S. Ben-David, C. Eisner, Y. Rodeh. Efficient detection of vacuity in ACTL formulas. CAV 1997.</li>
+    <li>P. Cousot, R. Cousot. Abstract interpretation. POPL 1977.</li>
+  </ul>
+</section>
+
+</div>
+<div id="notes-panel"></div>
+<script src="deck.js"></script>
+</body>
+</html>

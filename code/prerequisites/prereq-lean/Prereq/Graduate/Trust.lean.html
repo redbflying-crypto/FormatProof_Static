@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trust.lean · Formal Proof in the Age of AI</title>
+<meta name="description" content="Logic, proof and numbers: from first ideas to three research papers">
+<script>try{var t=localStorage.getItem('fp-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,500&display=swap">
+<link rel="stylesheet" href="../../../../../assets/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='white' font-family='serif'%3E%E2%8A%A2%3C/text%3E%3C/svg%3E">
+</head>
+<body class="kind-codefile" data-root="../../../../../" data-page="code/prerequisites/prereq-lean/Prereq/Graduate/Trust.lean.html">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <button class="icon-btn menu-btn" type="button" aria-label="Open the course path" aria-expanded="false">☰</button>
+  <a class="brand" href="../../../../../index.html"><span class="logo" aria-hidden="true">⊢</span><span class="brand-text">Formal Proof <em>in the Age of AI</em></span></a>
+  <nav class="top-links" aria-label="Main">
+    <a href="../../../../../journey.html">Journey</a><a href="../../../../../concepts.html">Concepts</a><a href="../../../../../papers/index.html">Papers</a><a href="../../../../../code/index.html">Code</a>
+  </nav>
+  <button class="search-btn" type="button" aria-label="Search the course"><span aria-hidden="true">⌕</span><span class="search-label">Search</span><kbd>/</kbd></button>
+  <button class="icon-btn speak-btn" type="button" aria-label="Speak aloud" aria-haspopup="menu" title="Speak aloud (or right-click the text)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+  <button class="icon-btn speech-settings-btn" type="button" aria-label="Voice settings" title="Voice settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme">◐</button>
+</header>
+<div class="layout">
+<aside class="sidebar" id="sidebar"><nav class="side-nav" aria-label="Course path"><div class="side-head">Your path</div><ol class="path"><li class="path-stage s-prerequisite"><details><summary><span class="stage-dot">1</span>Prerequisite</summary><ul><li><a class="nav-intro" href="../../../../../stages/prerequisite.html">Start here</a></li><li><a class="nav-lec" href="../../../../../lectures/b1.html" data-lecture="b1"><span class="nav-code">B1</span> When is a formula right?<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-lec" href="../../../../../lectures/b2.html" data-lecture="b2"><span class="nav-code">B2</span> Machines that check, machines that guess, numbers that round<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-practice" href="../../../../../practice/prereq.html">Practice</a></li><li><a class="nav-gate" href="../../../../../stages/prerequisite-checkpoint.html">Checkpoint</a></li></ul></details></li><li class="path-stage s-undergraduate"><details><summary><span class="stage-dot">2</span>Undergraduate</summary><ul><li><a class="nav-intro" href="../../../../../stages/undergraduate.html">Start here</a></li><li><a class="nav-lec" href="../../../../../lectures/u1.html" data-lecture="u1"><span class="nav-code">U1</span> Programs you can trust<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-lec" href="../../../../../lectures/u2.html" data-lecture="u2"><span class="nav-code">U2</span> Propositions are types, proofs are programs<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-lec" href="../../../../../lectures/u3.html" data-lecture="u3"><span class="nav-code">U3</span> Before you read<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-practice" href="../../../../../practice/leanintro.html">Practice</a></li><li><a class="nav-gate" href="../../../../../stages/undergraduate-checkpoint.html">Checkpoint</a></li></ul></details></li><li class="path-stage s-graduate"><details><summary><span class="stage-dot">3</span>Graduate</summary><ul><li><a class="nav-intro" href="../../../../../stages/graduate.html">Start here</a></li><li><a class="nav-lec" href="../../../../../lectures/g1.html" data-lecture="g1"><span class="nav-code">G1</span> Specifications as a lattice<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-lec" href="../../../../../lectures/g2.html" data-lecture="g2"><span class="nav-code">G2</span> Trust, search and finite precision<span class="tick" aria-hidden="true"></span></a></li><li><a class="nav-practice" href="../../../../../practice/graduate.html">Practice</a></li><li><a class="nav-gate" href="../../../../../stages/graduate-checkpoint.html">Checkpoint</a></li></ul></details></li><li class="path-stage s-papers"><details><summary><span class="stage-dot">★</span>The papers</summary><ul><li><a class="nav-intro" href="../../../../../papers/index.html">Before you read</a></li><li><a class="nav-lec" href="../../../../../papers/p1.html"><span class="nav-code">P1</span> Safe Autoformalization</a></li><li><a class="nav-lec" href="../../../../../papers/p2.html"><span class="nav-code">P2</span> Verified Proof Refactoring</a></li><li><a class="nav-lec" href="../../../../../papers/p3.html"><span class="nav-code">P3</span> AI-Assisted Scientific Computing</a></li><li><a class="nav-finale" href="../../../../../finale.html">Finale: three papers, one idea</a></li></ul></details></li></ol><div class="side-head">Your threads</div><ul class="meters"><li class="meter t-formula" data-thread="formula"><a href="../../../../../journey.html#thread-formula"><span class="meter-label">① When is a formula right?</span><span class="meter-bar"><span class="meter-fill"></span></span><span class="meter-count"></span><span class="meter-aha" title="Aha reached">★</span></a></li><li class="meter t-trust" data-thread="trust"><a href="../../../../../journey.html#thread-trust"><span class="meter-label">② Who checks the checker?</span><span class="meter-bar"><span class="meter-fill"></span></span><span class="meter-count"></span><span class="meter-aha" title="Aha reached">★</span></a></li><li class="meter t-numbers" data-thread="numbers"><a href="../../../../../journey.html#thread-numbers"><span class="meter-label">③ Numbers that round</span><span class="meter-bar"><span class="meter-fill"></span></span><span class="meter-count"></span><span class="meter-aha" title="Aha reached">★</span></a></li><li class="meter t-guess" data-thread="guess"><a href="../../../../../journey.html#thread-guess"><span class="meter-label">④ Machines that guess</span><span class="meter-bar"><span class="meter-fill"></span></span><span class="meter-count"></span><span class="meter-aha" title="Aha reached">★</span></a></li></ul><div class="side-links"><a href="../../../../../journey.html">The journey map</a><a href="../../../../../concepts.html">Concept index</a><a href="../../../../index.html">Code library</a><a href="../../../../../instructors.html">For instructors</a></div></nav></aside>
+<div class="scrim" hidden></div>
+<main id="main" class="main">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../../../../../index.html">Home</a> <span>›</span> <a href="../../../../index.html">Code</a> <span>›</span> <span>Trust.lean</span></nav>
+<div class="content-wrap">
+<article class="content" data-readable>
+<header class="page-head code-head"><p class="eyebrow">prerequisites/prereq-lean/Prereq/Graduate/</p><h1><code>Trust.lean</code></h1><p class="code-meta">79 lines · lean · used in <a class="lec-link s-graduate" href="../../../../../lectures/g2.html">G2</a></p><div class="code-actions"><button class="btn small" type="button" data-copy>Copy</button><a class="btn small" href="../../../../raw/prerequisites/prereq-lean/Prereq/Graduate/Trust.lean" download>Download</a></div></header><pre class="code numbered" data-lang="lean"><code class="language-lean">/-
+  Graduate lecture 2 · What the kernel certifies, and what it trusts
+  Background for Paper 2 (Milikić, Đurić &amp; Kunčak) and Paper 3 (Tekriwal et al.).
+-/
+import Prereq.Specs
+
+namespace Prereq.Graduate.Trust
+
+/-! ## 1. Definitional equality: what `rfl` can see
+
+The kernel decides `a ≡ b` by β, δ, ι, ζ reduction, η, and proof irrelevance.
+`Nat.add` recurses on its *second* argument, so `x + 0` reduces but `0 + x` does not. -/
+
+example : (fun x : Nat =&gt; x + 0) = (fun x =&gt; x) := rfl            -- ι-reduction
+example (h₁ h₂ : 2 + 2 = 4) : h₁ = h₂ := rfl                        -- proof irrelevance
+example (f : Nat → Nat) : (fun x =&gt; f x) = f := rfl                 -- η
+
+-- `0 + x` needs induction, hence a propositional proof and function extensionality:
+theorem zero_add_fun : (fun x : Nat =&gt; 0 + x) = (fun x =&gt; x) :=
+  funext Nat.zero_add
+
+#print axioms zero_add_fun    -- [Quot.sound]   (funext is proved from quotients)
+
+/-! ## 2. The three standard axioms, and what uses them -/
+
+theorem uses_em (p : Prop) : p ∨ ¬ p := Classical.em p
+#print axioms uses_em         -- [propext, Classical.choice, Quot.sound]
+
+theorem uses_propext (p q : Prop) (h : p ↔ q) : p = q := propext h
+#print axioms uses_propext    -- [propext]
+
+/-! ## 3. Statement preservation (Paper 2's host check)
+
+A refactored proof is accepted only if its *type* is unchanged. The kernel can check
+this itself: the two types below are syntactically identical expressions. -/
+
+example : type_of% @Prereq.Specs.rev_len_verbose = type_of% @Prereq.Specs.rev_len_short := rfl
+example : type_of% @Prereq.Specs.rev_len_short = type_of% @Prereq.Specs.rev_len_term := rfl
+
+/-! ## 4. Why Paper 2 bans `native_decide`
+
+The demonstration proves `False`, so it is isolated in its own library:
+`prereq-lean/Unsound/NativeDecide.lean`. Nothing in `Prereq` imports it. -/
+
+/-! ## 5. The index lemma behind Paper 3's SPIRAL case
+
+Mathlib's Kronecker product uses *paired* indices `(i₁, i₂)`; SPIRAL's Σ-SPL uses a
+*flattened* index `i = i₁ * p + i₂`. Codex's proof hinged on converting between them. -/
+
+theorem unflatten (i₁ i₂ p : Nat) (h : i₂ &lt; p) :
+    (i₁ * p + i₂) / p = i₁ ∧ (i₁ * p + i₂) % p = i₂ := by
+  have hp : 0 &lt; p := Nat.lt_of_le_of_lt (Nat.zero_le _) h
+  constructor
+  · rw [Nat.add_comm, Nat.add_mul_div_right _ _ hp, Nat.div_eq_of_lt h, Nat.zero_add]
+  · rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt h]
+
+theorem flatten (i p : Nat) : (i / p) * p + i % p = i := by
+  rw [Nat.mul_comm]; exact Nat.div_add_mod i p
+
+/-- Kronecker product on flattened indices: `(A ⊗ B)[i, j]` for a `p × q` factor `B`. -/
+def kron {α : Type} [Mul α] (A B : Nat → Nat → α) (p q : Nat) (i j : Nat) : α :=
+  A (i / p) (j / q) * B (i % p) (j % q)
+
+theorem kron_paired {α : Type} [Mul α] (A B : Nat → Nat → α) {p q i₁ i₂ j₁ j₂ : Nat}
+    (hi : i₂ &lt; p) (hj : j₂ &lt; q) :
+    kron A B p q (i₁ * p + i₂) (j₁ * q + j₂) = A i₁ j₁ * B i₂ j₂ := by
+  simp only [kron, (unflatten i₁ i₂ p hi).1, (unflatten i₁ i₂ p hi).2,
+    (unflatten j₁ j₂ q hj).1, (unflatten j₁ j₂ q hj).2]
+
+/-! ## 6. Sanity lemmas: a cheap defence against vacuity
+
+Before trusting `theorem T (h : H x) : C x`, prove `∃ x, H x`. If that fails,
+`T` is vacuous. This is the formal version of "check the hypotheses are satisfiable". -/
+
+theorem looks_impressive (n : Nat) (h : n &lt; 0) : n * n = 7 := by omega
+theorem looks_impressive_is_vacuous : ¬ ∃ n : Nat, n &lt; 0 := by
+  intro ⟨n, h⟩; exact Nat.not_lt_zero n h
+
+end Prereq.Graduate.Trust</code></pre>
+
+</article>
+
+</div>
+<footer class="site-footer"><p>Formal Proof in the Age of AI · built from the course sources by <code>web/build.py</code>. Lecture material © its authors; papers © their authors (arXiv preprints).</p></footer>
+</main>
+</div>
+<div class="search-overlay" id="search" hidden>
+  <div class="search-box" role="dialog" aria-modal="true" aria-label="Search">
+    <input type="search" id="search-input" placeholder="Search notes, guides, papers, code titles…" autocomplete="off">
+    <ol id="search-results"></ol>
+    <p class="search-hint"><kbd>↑</kbd><kbd>↓</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close</p>
+  </div>
+</div>
+<script src="../../../../../assets/course.js"></script>
+<script src="../../../../../assets/site.js" defer></script>
+<script src="../../../../../assets/speak-lexicon.js" defer></script>
+<script src="../../../../../assets/speak.js" defer></script>
+</body>
+</html>

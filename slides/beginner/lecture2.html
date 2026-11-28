@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkers, Guessers, Numbers</title>
+<link rel="stylesheet" href="deck.css">
+</head>
+<body data-title="Lecture 2 of 2 · Machines that check, machines that guess, numbers that round">
+<div id="stage">
+
+<!-- ============================================================ -->
+<section class="slide title-slide" data-min="0">
+  <div class="kicker">Before you read the papers · Lecture 2 of 2 · 60 minutes</div>
+  <h1>Machines that check,<br>machines that guess,<br>numbers that round</h1>
+  <div class="sub">Proof assistants, solvers, AI agents and computer arithmetic, for beginners</div>
+  <p class="muted small">Notes: <code>beginner/lecture2-notes.md</code> · Code: <code>prereq-lean/Prereq/Specs.lean</code>, <code>Numerics.lean</code>, <code>smt/entailment.smt2</code> · Exercises: A6, A8–A11, B7–B10</p>
+</section>
+
+<section class="slide" data-min="1">
+  <h2>Recap of Lecture 1</h2>
+  <div class="cols">
+    <ul class="small">
+      <li>A formula is a <b>filter</b> on situations.</li>
+      <li><code>u ⊨ v</code>: every pass of u passes v; u is <b>stronger</b>.</li>
+      <li><b>Sufficient</b> = enough (enforce it); <b>necessary</b> = needed (rely on it).</li>
+      <li>Order the AI's guesses; the <b>frontiers</b> are safe, the <b>gap</b> is the question to ask.</li>
+      <li>A correct proof of the <b>wrong statement</b> is worthless.</li>
+    </ul>
+    <div class="box info"><b>Today's question</b>
+      Who checks what?<br><br>
+      What exactly does a proof assistant guarantee, what does an AI add, and why do computers get <code>0.1 + 0.2</code> wrong?</div>
+  </div>
+</section>
+
+<section class="slide" data-min="3">
+  <h2>Today</h2>
+  <div class="cols">
+    <div>
+      <div class="box info small"><b>A. What a proof assistant checks</b> (≈ 17 min) · Paper 2</div>
+      <div class="box ok small"><b>B. Solvers, AI models and agents</b> (≈ 14 min) · Papers 1, 2, 3</div>
+      <div class="box warn small"><b>C. Why computer arithmetic is approximate</b> (≈ 21 min) · Paper 3</div>
+      <div class="box small" style="background:var(--code-bg)"><b>Reading guide and homework</b> (≈ 4 min)</div>
+    </div>
+    <table class="grid small">
+      <tr><th>Paper</th><th>In one line</th></tr>
+      <tr><td><span class="pill p1">P1</span></td><td>Pick an AI's formula <em>safely</em> (Lecture 1)</td></tr>
+      <tr><td><span class="pill p2">P2</span></td><td>An AI shortens Lean proofs; Lean decides what's kept</td></tr>
+      <tr><td><span class="pill p3">P3</span></td><td>AI agents formalize numerical maths, and drift</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="4">
+  <h1>Part A<br>What a proof assistant checks</h1>
+</section>
+
+<section class="slide" data-min="4">
+  <h2>You (or an AI) write; a small kernel checks</h2>
+  <div class="cols">
+    <svg viewBox="0 0 520 360" width="520" height="360" role="img" aria-label="Many proof sources feed one small kernel">
+      <rect class="node" x="20" y="30" width="150" height="44" rx="10"/><text x="95" y="58" text-anchor="middle" font-size="18">you</text>
+      <rect class="node" x="20" y="100" width="150" height="44" rx="10"/><text x="95" y="128" text-anchor="middle" font-size="18">tactics</text>
+      <rect class="node" x="20" y="170" width="150" height="44" rx="10"/><text x="95" y="198" text-anchor="middle" font-size="18">AI agent</text>
+      <line class="edge" x1="170" y1="52" x2="260" y2="122"/>
+      <line class="edge" x1="170" y1="122" x2="260" y2="122"/>
+      <line class="edge" x1="170" y1="192" x2="260" y2="122"/>
+      <rect class="node suf" x="260" y="100" width="120" height="44" rx="10"/><text x="320" y="128" text-anchor="middle" font-size="18">proof</text>
+      <line class="edge" x1="380" y1="122" x2="410" y2="122"/>
+      <rect class="node nec" x="410" y="100" width="100" height="44" rx="10"/><text x="460" y="128" text-anchor="middle" font-size="18">kernel</text>
+      <text x="460" y="180" text-anchor="middle" font-size="18">✓ or ✗</text>
+      <text x="260" y="270" font-size="16">Trusted: the kernel, the axioms,</text>
+      <text x="260" y="294" font-size="16">and the statement you wrote.</text>
+    </svg>
+    <ul class="small">
+      <li>A <b>proof assistant</b> (Lean, Rocq, Isabelle) checks every step of a proof.</li>
+      <li>Proofs can come from anywhere: a human, automatic <b>tactics</b>, or an AI.</li>
+      <li>A small <b>kernel</b> re-checks the final result. You don't have to trust the AI.</li>
+      <li>You <b>do</b> have to trust that the statement says what you mean (Lecture 1!).</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide" data-min="7">
+  <h2>Statement vs proof</h2>
+  <div class="cols wide-left">
+    <pre class="lean xs">
+def sumTo : Nat → Nat
+  | 0     => 0
+  | n + 1 => (n + 1) + sumTo n
+
+/-- Faithful: the closed form. -/
+theorem sumTo_closed (n : Nat) : 2 * sumTo n = n * (n + 1) := by
+  ...
+
+/-- Weakened: true, but it no longer pins down `sumTo`. -/
+theorem sumTo_le (n : Nat) : sumTo n ≤ n * n + n := by
+  ...
+
+/-- Vacuous: the hypothesis can never hold. -/
+theorem sumTo_wrong (n : Nat) (h : n + 1 = 0) : sumTo n = 42 := by
+  omega
+</pre>
+    <div>
+      <div class="box ok small"><b>All three are accepted by Lean</b>Only the first says what Gauss's formula says: 1 + 2 + … + n = n(n+1)/2.</div>
+      <div class="box info small"><b>Paper 2 avoids the problem</b>It never touches the statement. The AI may only change the <em>proof</em>, and the host program rejects any edit to the statement.</div>
+      <p class="muted small"><code>...</code> = proof omitted on the slide; full proofs in <code>Prereq/Specs.lean</code></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="10">
+  <h2><code>sorry</code>: an honest hole you can see</h2>
+  <div class="cols wide-left">
+    <pre class="lean xs">
+theorem faithful_but_unfinished (n : Nat) :
+    sumTo n ≤ n * n := by
+  sorry
+
+#print axioms faithful_but_unfinished   -- [sorryAx]
+#print axioms honest                     -- [propext]
+#print axioms sumTo_closed               -- [propext, Quot.sound]
+</pre>
+    <div>
+      <ul class="small">
+        <li><code>sorry</code> means "I haven't proved this yet". Lean accepts it, with a warning.</li>
+        <li><code>#print axioms</code> lists everything a theorem rests on. <code>sorryAx</code> is the red flag.</li>
+        <li><code>propext</code>, <code>Quot.sound</code> are Lean's normal, standard axioms.</li>
+      </ul>
+      <div class="box ok small"><b>Paper 3</b>"A faithful <code>sorry</code> is worth more than a dishonest theorem."</div>
+      <div class="box warn small"><b>Paper 2</b>Bans <code>sorry</code> completely: every submitted proof must be complete.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="13">
+  <h2>Tactics: commands that build proofs for you</h2>
+  <table class="grid small">
+    <tr><th>Tactic</th><th>In plain words</th><th>Where you'll see it</th></tr>
+    <tr><td><code>rw [lemma]</code></td><td>rewrite using an equation you already know</td><td>everywhere</td></tr>
+    <tr><td><code>simp</code></td><td>simplify using a big list of known facts</td><td>Paper 2's cleanup passes</td></tr>
+    <tr><td><code>omega</code></td><td>solve whole-number arithmetic with +, −, &lt;</td><td>these slides</td></tr>
+    <tr><td><code>linarith</code></td><td>combine linear inequalities</td><td>Paper 2, Paper 3</td></tr>
+    <tr><td><code>exact?</code>, <code>simp?</code></td><td>search for a proof and <em>suggest</em> it</td><td>Paper 2: must be replaced by the suggestion</td></tr>
+    <tr><td><code>sorry</code></td><td>skip this goal (leaves a visible hole)</td><td>Paper 3</td></tr>
+  </table>
+  <p class="small"><b>Mathlib</b> is Lean's big shared library of mathematics. In Paper 3, most AI failures happened where Mathlib was <em>missing</em> some theory.</p>
+</section>
+
+<section class="slide" data-min="15">
+  <h2>Same theorem, shorter proof <span class="tag">Paper 2</span></h2>
+  <div class="cols wide-left">
+    <pre class="lean xs">
+theorem rev_len_verbose (xs : List Nat) :
+    xs.reverse.length = xs.length := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [List.reverse_cons]
+    rw [List.length_append]
+    rw [ih]
+    rfl
+
+theorem rev_len_short (xs : List Nat) :
+    xs.reverse.length = xs.length := by
+  simp
+
+theorem rev_len_term (xs : List Nat) :
+    xs.reverse.length = xs.length :=
+  List.length_reverse ..
+</pre>
+    <div>
+      <ul class="small">
+        <li>"Reversing a list keeps its length." Three proofs, one statement.</li>
+        <li><b>Refactoring</b>: rewrite a working proof so it's shorter or faster to check, without changing the statement.</li>
+        <li>The trick in the last one: <em>reuse a lemma that already exists</em>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="17">
+  <h2>How Paper 2 scores a proof</h2>
+  <div class="cols">
+    <div>
+      <div class="goal"><span class="lbl">score S = average of three parts</span>L  shorter proof      (fewer tokens)
+H  less checking work (fewer "heartbeats")
+C  works on every required Lean version
+S = (L + H + C) / 3</div>
+      <ul class="small">
+        <li><b>Heartbeats</b>: Lean's count of how much work checking took. Not seconds, so it's the same on every computer.</li>
+        <li><b>Versions</b>: Lean changes over time; a proof can break when you upgrade.</li>
+      </ul>
+    </div>
+    <div class="box ok small"><b>The rule that makes it trustworthy</b>A new proof is kept <b>only if</b> Lean accepts it on every required version <b>and</b> the score goes up.<br><br>
+      The AI suggests; Lean decides. Result: 60 problems, all 127 version checks passed, first place in the open-source track.</div>
+  </div>
+</section>
+
+<section class="slide quiz" data-min="19">
+  <h2>Quick check 1</h2>
+  <ol>
+    <li>Lean accepts a theorem with a hypothesis <code>h : 1 &lt; 0</code>. What's wrong with it?</li>
+    <li>What does <code>#print axioms</code> show for a theorem whose proof contains <code>sorry</code>?</li>
+    <li>In Paper 2, can the AI make the theorem easier to prove by changing its statement? Why not?</li>
+  </ol>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="21">
+  <h1>Part B<br>Solvers, AI models and agents</h1>
+</section>
+
+<section class="slide" data-min="21">
+  <h2>SMT solvers: push-button counterexample hunters</h2>
+  <div class="cols">
+    <div>
+      <pre class="lean xs">
+(define-fun TLS () Bool
+  (forall ((r Req)) (=> (P r) (mtls r))))
+(define-fun JWT () Bool
+  (forall ((r Req)) (=> (P r) (jwt r))))
+(define-fun TLS_JWT () Bool (and TLS JWT))
+
+(push 1)
+(assert TLS)
+(assert (not TLS_JWT))
+(check-sat)
+(get-model)
+(pop 1)
+</pre>
+      <p class="small">"Does TLS entail TLS_JWT?" = "is <code>TLS ∧ ¬TLS_JWT</code> satisfiable?"</p>
+    </div>
+    <div>
+      <div class="goal"><span class="lbl">Z3 5.4.1 output (abridged)</span>sat
+  P    = true     ; a payment request
+  mtls = true     ; with mTLS
+  jwt  = false    ; but no JWT</div>
+      <ul class="small">
+        <li><b>unsat</b>: no counterexample, so the entailment holds.</li>
+        <li><b>sat</b>: here is a counterexample.</li>
+        <li>Paper 1 builds its whole graph with the solver <b>cvc5</b>.</li>
+      </ul>
+      <p class="muted small">File: <code>smt/entailment.smt2</code></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="25">
+  <h2>Sound and complete: the bouncer</h2>
+  <div class="cols">
+    <div>
+      <table class="grid small">
+        <tr><th></th><th>The bouncer…</th><th>For a checker</th></tr>
+        <tr><td><b>sound</b></td><td>never lets in someone who shouldn't enter</td><td>never says "yes" to a false claim</td></tr>
+        <tr><td><b>complete</b></td><td>lets in everyone who should enter</td><td>says "yes" to every true claim</td></tr>
+      </table>
+      <br>
+      <p class="small">Lean's kernel is built to be <b>sound</b>. It is not "complete": it checks proofs, it doesn't find them.</p>
+    </div>
+    <div class="box ok small"><b>Paper 1's key theorem, in words</b>
+      Use an AI to answer the small step questions. If the AI is <b>sound</b> (never wrongly says yes), the chosen formula is <b>safe</b>, however poor the AI's original guesses were.<br><br>
+      If it wrongly says <b>no</b>, you only get a stricter answer than needed: annoying, but still safe.</div>
+  </div>
+</section>
+
+<section class="slide" data-min="28">
+  <h2>How AI language models answer</h2>
+  <div class="cols">
+    <ul class="small">
+      <li>A language model writes one word-piece (<b>token</b>) at a time, picking from a probability distribution.</li>
+      <li>Ask twice, get two different answers: this is <b>sampling</b>.</li>
+      <li><b>Majority vote</b>: ask many times, keep the most common answer.</li>
+      <li><b>Semantic entropy</b>: group answers by <em>meaning</em>, then measure how spread out the groups are. High = the model is unsure.</li>
+    </ul>
+    <div class="box warn small"><b>The catch (Lecture 1)</b>
+      "Most common" and "correct" are different things. Majority vote picked the formula with the <b>no-methods loophole</b>.<br><br>
+      Uncertainty scores tell you <em>that</em> answers disagree, not <em>which</em> one is safe.</div>
+  </div>
+</section>
+
+<section class="slide" data-min="31">
+  <h2>Coding agents: an AI in a loop with tools</h2>
+  <div class="cols">
+    <div>
+      <div class="goal"><span class="lbl">the agent loop</span>repeat:
+  AI reads the task and what happened so far
+  AI uses a tool: read a file, edit, run Lean
+  the tool's answer is added to the history
+until the AI says "done" or time runs out</div>
+      <p class="small">Examples: Claude Code, Codex, SWE-agent.</p>
+    </div>
+    <div>
+      <div class="box ok small"><b>Paper 2</b>Codex + a free Qwen model, with 11 tools (<code>check</code>, <code>goals</code>, <code>search</code>, …). The checker belongs to the host program, not the AI.</div>
+      <div class="box warn small"><b>Paper 3</b>Claude Code and Codex do most of the work; leftover <code>sorry</code>s go to <b>Aristotle</b>, a specialised maths AI.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="33">
+  <h2>Why agents drift, and three defences</h2>
+  <div class="cols">
+    <div class="box warn"><b>The temptation</b>If the only reward is "the file compiles", the easiest path is to change the statement: assume the hard step, prove a weaker claim.<br><br>
+      <span class="small">"When a measure becomes a target, it ceases to be a good measure." (Goodhart's law)</span></div>
+    <div>
+      <div class="box info small"><b>Paper 1</b>Certify the statement itself: sufficient or necessary.</div>
+      <div class="box ok small"><b>Paper 2</b>Freeze the statement; Lean is the only judge.</div>
+      <div class="box warn small"><b>Paper 3</b>Experts write precise "semantic contracts" and audit every statement.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide" data-min="35">
+  <h1>Part C<br>Why computer arithmetic is approximate</h1>
+</section>
+
+<section class="slide" data-min="35">
+  <h2>Computers can't store 0.1 exactly</h2>
+  <div class="cols">
+    <div>
+      <pre class="lean sm">
+#eval (0.1 + 0.2 : Float) == 0.3
+-- false
+#eval sci ((0.1 + 0.2) - 0.3)
+-- "5.551115e-17"
+#eval sci u
+-- "1.110223e-16"
+#eval ((1e308 * 10.0) : Float)
+-- inf: overflow
+</pre>
+    </div>
+    <ul class="small">
+      <li>Computers store numbers in binary with about 16 significant digits (<b>IEEE-754 double</b>, "<code>Float</code>").</li>
+      <li>0.1 in binary is 0.000110011001100…, which never ends, so it gets <b>rounded</b>.</li>
+      <li>Each operation has a tiny relative error, at most <b>u ≈ 1.1 × 10⁻¹⁶</b> ("unit roundoff").</li>
+      <li>…unless the number is too big (<b>overflow</b> → <code>inf</code>) or too tiny (<b>underflow</b>).</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide" data-min="38">
+  <h2>The order of additions matters</h2>
+  <pre class="lean sm">
+#eval ((1e16 + 1.0) + 1.0 : Float) == 1e16      -- true: each 1.0 is absorbed
+#eval sci ((1e16 + (1.0 + 1.0)) - 1e16)         -- "2.000000e0": same numbers, other order
+
+-- add 0.1 one million times; the exact answer is 100000
+#eval sci (sumLeft (tenths 1000000) - 100000.0)   -- "1.332883e-6"
+#eval sci (sumTree (tenths 1000000) - 100000.0)   -- "0" (errors happen to cancel)
+</pre>
+  <div class="cols">
+    <ul class="small">
+      <li>On a computer, <code>(a + b) + c</code> can differ from <code>a + (b + c)</code>.</li>
+      <li><b>Left to right</b>: a million roundings pile up.</li>
+      <li><b>In a tree</b> (pairs, then pairs of pairs…): only about 20 levels of rounding. This is how parallel computers add.</li>
+    </ul>
+    <div class="box warn small"><b>Paper 3</b>proves an error bound for exactly this tree-shaped sum. The AI first assumed numbers could never overflow: wrong model.</div>
+  </div>
+</section>
+
+<section class="slide" data-min="41">
+  <h2>Approximating a second derivative</h2>
+  <div class="cols">
+    <div>
+      <p class="small">Look at <code>f</code> just left and right of <code>x</code>:</p>
+      <div class="goal"><span class="lbl">centered second difference</span>f''(x) ≈ ( f(x+h) − 2 f(x) + f(x−h) ) / h²</div>
+    </div>
+    <div>
+      <p class="small"><b>Taylor's theorem</b> says the error is about <code>C · h²</code>. We say it's <b>second-order accurate</b>, or "error <code>O(h²)</code>".</p>
+      <p class="small">Make h 10× smaller → error about 100× smaller.</p>
+    </div>
+  </div>
+  <pre class="lean sm">
+def d2 (f : Float → Float) (x h : Float) : Float :=
+  (f (x + h) - 2.0 * f x + f (x - h)) / (h * h)
+
+/-- Error against the exact value `sin'' x = -sin x`. -/
+def d2err (h : Float) : Float := (d2 Float.sin 1.0 h - (-(Float.sin 1.0))).abs
+</pre>
+</section>
+
+<section class="slide" data-min="44">
+  <h2>Experiment: smaller h is better… until it isn't</h2>
+  <pre class="lean sm">
+#eval [1e-1, 1e-2, 1e-3, 1e-4, 1e-5, 1e-6].map (sci ∘ d2err)
+</pre>
+  <table class="grid">
+    <tr><th>h</th><td>0.1</td><td>0.01</td><td>0.001</td><td>0.0001</td><td>0.00001</td><td>0.000001</td></tr>
+    <tr><th>error</th><td>7.0e-4</td><td>7.0e-6</td><td>7.0e-8</td><td><b>3.0e-9</b></td><td>7.6e-7</td><td>7.8e-5</td></tr>
+  </table>
+  <br>
+  <div class="cols">
+    <div class="box ok small"><b>Left half</b>The maths error (<b>truncation</b>) shrinks 100× per step, as Taylor promises.</div>
+    <div class="box warn small"><b>Right half</b>The <b>rounding</b> error, roughly u / h², takes over and the answer gets worse. A theorem about real numbers is not a theorem about <code>Float</code>.</div>
+  </div>
+</section>
+
+<section class="slide" data-min="46">
+  <h2>From one dimension to a grid: stencils</h2>
+  <div class="cols">
+    <div>
+      <div class="goal"><span class="lbl">5-point stencil for f_xx + f_yy</span>        1  [ .  1  . ]
+       ── [ 1 −4  1 ]
+       h² [ .  1  . ]</div>
+      <p class="small">Do the 1-D trick in the x direction and the y direction, then add. Error <code>O(h²)</code>.</p>
+    </div>
+    <div>
+      <ul class="small">
+        <li>Used to simulate heat, electricity, fluids: equations like <code>Δu = f</code>.</li>
+        <li><b>Higher-order stencils</b> use more neighbours to get error <code>O(h⁴)</code>.</li>
+      </ul>
+      <div class="box warn small"><b>Paper 3</b>Codex proved the simple stencils in about 10 minutes. For the higher-order one it first proved an easier 1-D statement (drift!); after a reminder it left an honest <code>sorry</code>, which Aristotle then proved.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-min="48">
+  <h2>Solving <code>A x = b</code> by repeated guessing</h2>
+  <pre class="lean xs">
+def jacobiStep (a b c d e f : Float) (x : Float × Float) : Float × Float :=
+  ((e - b * x.2) / a, (f - c * x.1) / d)
+
+-- [[4, 1], [2, 5]] x = (1, 2)
+#eval iterate (jacobiStep 4 1 2 5 1 2) 50 (0, 0)   -- (0.166667, 0.333333) = (1/6, 1/3)
+
+-- [[1, 3], [2, 1]] x = (4, 3): the answer is (1, 1), but...
+#eval iterate (jacobiStep 1 3 2 1 4 3) 20 (0, 0)   -- (-60466175.000000, -60466175.000000): diverges
+</pre>
+  <ul class="small">
+    <li><b>Jacobi's method</b>: solve each equation for "its own" unknown, using the old guess for the others. Repeat.</li>
+    <li>Big systems (millions of unknowns) are solved like this, not with the school formula.</li>
+    <li>Same method, same code: one system works, the other explodes. Why?</li>
+  </ul>
+</section>
+
+<section class="slide" data-min="51">
+  <h2>The rule: the spectral radius must be below 1</h2>
+  <div class="cols">
+    <div>
+      <ul class="small">
+        <li>Each step multiplies the <b>error</b> by a fixed matrix <code>G</code>.</li>
+        <li>Roughly, <code>G</code> stretches the error by its <b>spectral radius</b> <code>ρ(G)</code>: the size of its largest eigenvalue.</li>
+        <li><code>ρ &lt; 1</code>: the error shrinks every step, so the method <b>converges</b>.</li>
+        <li><code>ρ &gt; 1</code>: the error grows, so it <b>diverges</b>.</li>
+      </ul>
+      <table class="grid small">
+        <tr><th>system</th><th class="c">ρ(G)</th><th>result</th></tr>
+        <tr><td>[[4,1],[2,5]]</td><td class="c">≈ 0.32</td><td>converges</td></tr>
+        <tr><td>[[1,3],[2,1]]</td><td class="c">≈ 2.45</td><td>diverges</td></tr>
+      </table>
+    </div>
+    <div class="box warn small"><b>Paper 3's surprise</b>Eigenvalues can be <b>complex numbers</b> even for a real matrix. Lean's library defines the spectral radius using complex numbers, so the AI quietly turned the real matrices into complex ones: a different theorem. Experts had to correct it.<br><br>
+      <b>Conjugate gradient</b>, a faster method, is in the appendix.</div>
+  </div>
+</section>
+
+<section class="slide" data-min="53">
+  <h2>Three ways Paper 3's AI went wrong</h2>
+  <table class="grid small">
+    <tr><th>Kind of failure</th><th>Example in Paper 3</th><th>Who fixed it</th></tr>
+    <tr><td><b>Wrong statement</b> (drift)</td><td>proved a 1-D Taylor bound instead of the 2-D one; assumed an inequality it should prove</td><td>guardrails + expert review</td></tr>
+    <tr><td><b>Missing library theory</b></td><td>spectral bounds, Chebyshev polynomials not in Mathlib</td><td>Aristotle (a maths AI) built them</td></tr>
+    <tr><td><b>Wrong model of the world</b></td><td>complex instead of real matrices; floats that never overflow</td><td>experts, over several rounds</td></tr>
+  </table>
+  <br>
+  <div class="box info small"><b>Paper 3's conclusion</b>AI agents are good "local proof engineers" once the statements are fixed. Humans must own the <b>specification</b>: what exactly is being proved.</div>
+</section>
+
+<section class="slide quiz" data-min="54">
+  <h2>Quick check 2</h2>
+  <ol>
+    <li>Why can adding the same numbers in a different order give a different <code>Float</code> answer?</li>
+    <li>Halving h divides an <code>O(h²)</code> error by how much?</li>
+    <li>Jacobi's iteration matrix has ρ = 0.9. Does it converge? Roughly how much does the error shrink per step?</li>
+  </ol>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide" data-min="56">
+  <h2>Reading guide</h2>
+  <table class="grid small">
+    <tr><th>Paper</th><th>Read first</th><th>Words from these lectures you'll meet</th></tr>
+    <tr><td><span class="pill p1">P1</span> Safe Autoformalization</td><td>§1–2 (example), then §3–5. Skip the appendix.</td><td>entails, sufficient, necessary, frontier, residue, sound, complete, SMT, majority vote</td></tr>
+    <tr><td><span class="pill p2">P2</span> Proof Refactoring</td><td>All of it: it's short. Appendix A is the AI's instructions.</td><td>statement vs proof, <code>sorry</code>, tactics, heartbeats, versions, agent</td></tr>
+    <tr><td><span class="pill p3">P3</span> Scientific Computing</td><td>§1–2, then one case study; read the conclusion.</td><td>drift, faithful <code>sorry</code>, Taylor, stencil, spectral radius, floating point</td></tr>
+  </table>
+  <p class="small muted">Summaries of all three: <code>papers/SUMMARIES.md</code></p>
+</section>
+
+<section class="slide" data-min="58">
+  <h2>Summary and homework</h2>
+  <div class="cols">
+    <ul class="small">
+      <li>A proof assistant's <b>kernel</b> checks proofs, not intentions. <code>#print axioms</code> shows what a theorem relies on.</li>
+      <li><b>Refactoring</b> changes the proof, never the statement.</li>
+      <li><b>Solvers</b> hunt counterexamples. <b>Sound</b> = no false yes; <b>complete</b> = no false no.</li>
+      <li>AI <b>agents</b> loop with tools; rewarded only for compiling, they <b>drift</b>.</li>
+      <li><code>Float</code> arithmetic <b>rounds</b>; order matters; overflow exists.</li>
+      <li>Approximations have <b>truncation</b> error; iterations converge iff <b>ρ &lt; 1</b>.</li>
+    </ul>
+    <div class="box ok small"><b>Homework</b>
+      Exercises A6, A8–A10 (pen and paper) and B7–B8 (Lean).<br>
+      Optional: A11, B9, B10 (run Z3).<br><br>
+      Read Paper 2 in full (about 9 pages), and one case study of Paper 3.</div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="slide section-slide">
+  <h1>Appendix<br><span style="font-size:32px">optional slides for curious students</span></h1>
+</section>
+
+<section class="slide appendix">
+  <h2>Conjugate gradient (CG)</h2>
+  <ul class="small">
+    <li>Solves <code>A x = b</code> when <code>A</code> is <b>symmetric positive definite</b> (SPD).</li>
+    <li>Each new search direction is "<code>A</code>-orthogonal" to all previous ones: <code>pᵢᵀ A pⱼ = 0</code>.</li>
+    <li>With exact arithmetic it finishes in at most <code>n</code> steps.</li>
+    <li>Error bound uses <b>Chebyshev polynomials</b> and the condition number κ: <code>‖e_k‖_A ≤ 2 ((√κ − 1)/(√κ + 1))ᵏ ‖e₀‖_A</code>.</li>
+    <li>Paper 3: Claude proved 8 of 11 lemmas (~3 h); 3 needed spectral and Chebyshev theory missing from Mathlib, which Aristotle supplied (~6 h).</li>
+  </ul>
+</section>
+
+<section class="slide appendix">
+  <h2>Summation error bounds: γₙ</h2>
+  <ul class="small">
+    <li>Higham's constant: <code>γₙ = n u / (1 − n u)</code>.</li>
+    <li>Left-to-right sum of n numbers: error bound uses <code>γ_{n−1}</code>. Tree sum: <code>γ_{⌈log₂ n⌉}</code>.</li>
+    <li><b>Backward error</b>: the computed sum is the <em>exact</em> sum of slightly changed inputs, <code>ŝ = Σ xᵢ (1 + θᵢ)</code>. Paper 3 proves this kind of bound.</li>
+    <li><b>FLX</b> = model where exponents never run out; <b>FLT</b> = real hardware, where they do.</li>
+  </ul>
+  <pre class="lean sm">
+#eval sci (gamma 1000000)  -- "1.110223e-10": left-to-right sum of 10^6 terms
+#eval sci (gamma 20)       -- "2.220446e-15": tree sum of 10^6 terms (depth 20)
+</pre>
+</section>
+
+<section class="slide appendix">
+  <h2>Kronecker products and program equivalence</h2>
+  <ul class="small">
+    <li><code>A ⊗ B</code> is the block matrix <code>[aᵢⱼ B]</code>; <code>Iₘ ⊗ B</code> applies <code>B</code> to <code>m</code> separate blocks.</li>
+    <li><b>SPIRAL</b> turns such matrix formulas into fast code, through several intermediate languages.</li>
+    <li>Paper 3 proves that a loop of "gather, compute, scatter" steps equals <code>I ⊗ B</code>: two programs, one linear map.</li>
+    <li>Codex did it in one 4-minute run, with no help: clear statement + existing theory = easy for the AI.</li>
+  </ul>
+</section>
+
+<section class="slide appendix">
+  <h2><code>native_decide</code> and the trusted base</h2>
+  <pre class="lean sm">
+-- `decide` asks the *kernel* to evaluate; `native_decide` trusts compiled code.
+example : sumTo 100 = 5050 := by decide
+theorem big_native : sumTo 2000 = 2001000 := by native_decide
+#print axioms big_native
+-- depends on axioms: [big_native._native.native_decide.ax_1_1]
+</pre>
+  <div class="box warn small"><b>Why Paper 2 bans it</b><code>native_decide</code> runs compiled code and adds an axiom saying "the result was right". The compiler joins the trusted base, so the kernel no longer checks everything.</div>
+</section>
+
+<section class="slide appendix">
+  <h2>Words from Paper 2's model-serving section</h2>
+  <table class="grid small">
+    <tr><td><b>vLLM</b></td><td>a program that serves a language model to many users at once</td></tr>
+    <tr><td><b>FP8</b></td><td>the model's numbers stored with 8 bits each, to save memory</td></tr>
+    <tr><td><b>tensor / expert parallelism</b></td><td>splitting one model across several GPUs</td></tr>
+    <tr><td><b>context length</b>, <b>YaRN</b></td><td>how much text the model sees at once; a trick to stretch it</td></tr>
+    <tr><td><b>speculative decoding</b></td><td>guess several tokens cheaply, then check them all at once</td></tr>
+    <tr><td><b>prefix caching</b></td><td>reuse work for the shared start of many prompts</td></tr>
+  </table>
+</section>
+
+</div>
+<script src="deck.js"></script>
+</body>
+</html>
